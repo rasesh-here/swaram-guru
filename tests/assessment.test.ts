@@ -1,0 +1,16 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { calibrateSa, assessHeldPitch, assessTapTempo } from '../src/features/guru/core/assessment.ts';
+import { chooseNextExercise } from '../src/features/guru/core/curriculum.ts';
+const windowFor=(freqHz:number,confidence=0.98,step=80)=>({startMs:0,endMs:4000,observations:Array.from({length:Math.ceil(4000/step)},(_,i)=>({timestampMs:i*step,freqHz,confidence}))});
+test('calibrates comfortable measured tonic',()=>{ const r=calibrateSa(windowFor(220)); assert.equal(r.status,'measured'); if(r.status==='measured'){assert.equal(r.saHz,220);assert.equal(r.spreadCents,0)} });
+test('silence and weak confidence must not score',()=>{assert.equal(calibrateSa(windowFor(220,.2)).status,'retry');assert.equal(assessHeldPitch({...windowFor(220),observations:[]},220).status,'retry')});
+test('sparse stale events cannot pass coverage',()=>{const r=assessHeldPitch(windowFor(220,.99,1000),220);assert.equal(r.status,'retry')});
+test('unstable calibration rejected',()=>{const w=windowFor(220);w.observations.forEach((o,i)=>{if(i%2)o.freqHz=247});assert.deepEqual(calibrateSa(w),{status:'retry',reason:'unstable_sa',coverage:1})});
+test('correct sustained pitch measured',()=>{const r=assessHeldPitch(windowFor(220),220);assert.equal(r.status,'measured');if(r.status==='measured'){assert.equal(r.withinTolerance,1);assert.equal(r.correction,'on_target')}});
+test('flat and sharp produce correct direction',()=>{for(const [hz,expected] of [[214,'raise'],[226,'lower']] as const){const r=assessHeldPitch(windowFor(hz),220);assert.equal(r.status,'measured');if(r.status==='measured')assert.equal(r.correction,expected)}});
+test('octave errors are preserved',()=>{const r=assessHeldPitch(windowFor(440),220);assert.equal(r.status,'measured');if(r.status==='measured')assert.equal(r.medianSignedCents,1200)});
+test('invalid input does not produce a score',()=>{assert.equal(assessHeldPitch(windowFor(220),Infinity).status,'retry');assert.equal(assessTapTempo([0,1000,2000,3000,4000,5000],0).status,'retry')});
+test('tap tempo correct and slow/fast',()=>{for(const [step,expected] of [[1000,'on_target'],[1300,'faster'],[750,'slower']] as const){const r=assessTapTempo(Array.from({length:8},(_,i)=>i*step),60);assert.equal(r.status,'measured');if(r.status==='measured')assert.equal(r.correction,expected)}});
+test('tap duplicates and insufficient observations rejected',()=>{assert.equal(assessTapTempo([0,1000],60).status,'retry');assert.equal(assessTapTempo([0,1000,1000,2000,3000,4000],60).status,'retry')});
+test('requires repeated passes and retry on insufficient evidence',()=>{const result=assessHeldPitch(windowFor(220),220);const a={exerciseId:'hold-sa' as const,result};assert.equal(chooseNextExercise([a]).reason,'repeat_for_accuracy');assert.equal(chooseNextExercise([a,a]).exerciseId,'steady-sa');assert.equal(chooseNextExercise([a,a,{exerciseId:'hold-sa',result:{status:'retry',reason:'insufficient_signal'}}]).reason,'repeat_for_signal')});

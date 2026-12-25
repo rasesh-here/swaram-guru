@@ -1,0 +1,17 @@
+# Copy to wrangler.toml only after creating an approved Hyperdrive binding.
+name = "swaram-guru"
+main = "server/worker.ts"
+compatibility_date = "2026-12-25"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+APP_ORIGIN = "https://your-domain.example"
+
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "REPLACE_WITH_APPROVED_HYPERDRIVE_ID"

@@ -1,0 +1,115 @@
+// Deterministic, local-only measurement. No network, audio synthesis, or stored recordings.
+export interface PitchObservation {
+  timestampMs: number;
+  freqHz: number;
+  confidence: number;
+}
+export interface CaptureWindow {
+  startMs: number;
+  endMs: number;
+  observations: readonly PitchObservation[];
+}
+type RetryReason = 'insufficient_signal' | 'unstable_sa' | 'invalid_input';
+export interface Retry { status: 'retry'; reason: RetryReason; coverage?: number }
+export interface SaCalibration {
+  status: 'measured';
+  saHz: number;
+  coverage: number;
+  spreadCents: number;
+}
+export interface PitchAssessment {
+  status: 'measured';
+  coverage: number;
+  medianSignedCents: number;
+  medianAbsoluteCents: number;
+  withinTolerance: number;
+  toleranceCents: number;
+  correction: 'raise' | 'lower' | 'steady' | 'on_target';
+}
+export interface RhythmAssessment {
+  status: 'measured';
+  intervals: number;
+  estimatedBpm: number;
+  medianAbsoluteErrorMs: number;
+  withinTolerance: number;
+  toleranceMs: number;
+  correction: 'faster' | 'slower' | 'steadier' | 'on_target';
+}
+type Weighted = { value: number; weight: number };
+const MAX_FRAME_HOLD_MS = 180;
+const MIN_CONFIDENCE = 0.75;
+const MIN_COVERAGE = 0.6;
+const isValidHz = (hz: number) => Number.isFinite(hz) && hz >= 50 && hz <= 2000;
+const round = (n: number, digits = 1) => Number(n.toFixed(digits));
+export function centsBetween(observedHz: number, targetHz: number): number {
+  if (!isValidHz(observedHz) || !isValidHz(targetHz)) throw new RangeError('Invalid frequency');
+  return 1200 * Math.log2(observedHz / targetHz);
+}
+function quantile(values: readonly Weighted[], p: number): number {
+  const sorted = [...values].sort((a, b) => a.value - b.value);
+  const total = sorted.reduce((a, b) => a + b.weight, 0);
+  let running = 0;
+  for (const item of sorted) {
+    running += item.weight;
+    if (running >= total * p) return item.value;
+  }
+  return sorted.at(-1)!.value;
+}
+function weightedFrames(w: CaptureWindow): { frames: Weighted[]; coverage: number } | Retry {
+  const duration = w.endMs - w.startMs;
+  if (!Number.isFinite(w.startMs) || !Number.isFinite(w.endMs) || duration < 1500 || duration > 30000 || w.observations.length > 10000) {
+    return { status: 'retry', reason: 'invalid_input' };
+  }
+  // Keep invalid/low-confidence entries present so they can interrupt a preceding valid frame.
+  const observations = [...w.observations].filter(o => Number.isFinite(o.timestampMs) && o.timestampMs >= w.startMs && o.timestampMs < w.endMs).sort((a,b) => a.timestampMs - b.timestampMs);
+  const frames: Weighted[] = [];
+  for (let i = 0; i < observations.length; i++) {
+    const child = observations[i];
+    const next = observations[i+1]?.timestampMs ?? w.endMs;
+    const weight = Math.max(0, Math.min(MAX_FRAME_HOLD_MS, next - child.timestampMs));
+    if (weight > 0 && isValidHz(child.freqHz) && Number.isFinite(child.confidence) && child.confidence >= MIN_CONFIDENCE && child.confidence <= 1) {
+      frames.push({ value: child.freqHz, weight });
+    }
+  }
+  const coverage = frames.reduce((a,b) => a + b.weight, 0) / duration;
+  if (coverage < MIN_COVERAGE || frames.length < 8) {
+    return { status: 'retry', reason: 'insufficient_signal', coverage: round(coverage, 3) };
+  }
+  return { frames, coverage };
+}
+export function calibrateSa(w: CaptureWindow): SaCalibration | Retry {
+  const out = weightedFrames(w);
+  if ('status' in out) return out;
+  const saHz = quantile(out.frames, 0.5);
+  const deviations = out.frames.map(f => ({ value: Math.abs(centsBetween(f.value, saHz)), weight: f.weight }));
+  const spread = quantile(deviations, 0.9);
+  if (spread > 35) return { status: 'retry', reason: 'unstable_sa', coverage: round(out.coverage, 3) };
+  return { status: 'measured', saHz: round(saHz, 2), coverage: round(out.coverage, 3), spreadCents: round(spread) };
+}
+export function assessHeldPitch(w: CaptureWindow, targetHz: number, toleranceCents = 25): PitchAssessment | Retry {
+  if (!isValidHz(targetHz) || !Number.isFinite(toleranceCents) || toleranceCents < 10 || toleranceCents > 100) return { status: 'retry', reason: 'invalid_input' };
+  const out = weightedFrames(w);
+  if ('status' in out) return out;
+  // Deliberately do not fold octaves; singing the wrong octave is a real miss.
+  const errors = out.frames.map(f => ({ value: centsBetween(f.value, targetHz), weight: f.weight }));
+  const absolute = errors.map(f => ({ value: Math.abs(f.value), weight: f.weight }));
+  const signed = quantile(errors, 0.5);
+  const abs = quantile(absolute, 0.5);
+  const toleranceWeight = absolute.filter(f => f.value <= toleranceCents).reduce((a,b) => a+b.weight, 0);
+  const ratio = toleranceWeight / absolute.reduce((a,b) => a+b.weight, 0);
+  const correction = ratio >= 0.75 ? 'on_target' : signed < -toleranceCents ? 'raise' : signed > toleranceCents ? 'lower' : 'steady';
+  return { status: 'measured', coverage: round(out.coverage,3), medianSignedCents: round(signed), medianAbsoluteCents: round(abs), withinTolerance: round(ratio,3), toleranceCents, correction };
+}
+export function assessTapTempo(timestampsMs: readonly number[], targetBpm: number): RhythmAssessment | Retry {
+  if (!Number.isFinite(targetBpm) || targetBpm < 40 || targetBpm > 180 || timestampsMs.length > 100 || timestampsMs.some(t => !Number.isFinite(t))) return {status:'retry',reason:'invalid_input'};
+  if (timestampsMs.length < 6) return {status:'retry',reason:'insufficient_signal'};
+  const intervals = timestampsMs.slice(1).map((t,i) => t - timestampsMs[i]);
+  if (intervals.some(i => i < 100 || i > 4000)) return {status:'retry',reason:'invalid_input'};
+  const target = 60000/targetBpm;
+  const tolerance = target * 0.12;
+  const medianInterval = quantile(intervals.map(value=>({value,weight:1})),0.5);
+  const errors = intervals.map(i=>Math.abs(i-target));
+  const ratio = errors.filter(i=>i<=tolerance).length/errors.length;
+  const correction = ratio >= 0.75 ? 'on_target' : medianInterval > target+tolerance ? 'faster' : medianInterval < target-tolerance ? 'slower' : 'steadier';
+  return {status:'measured',intervals:intervals.length,estimatedBpm:round(60000/medianInterval),medianAbsoluteErrorMs:round(quantile(errors.map(value=>({value,weight:1})),0.5)),withinTolerance:round(ratio,3),toleranceMs:round(tolerance),correction};
+}

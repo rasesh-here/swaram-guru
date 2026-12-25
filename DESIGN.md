@@ -1,3 +1,43 @@
-# Design
+# Design system
 
-Use src/theme.css as the source of truth for color tokens. Keep the experience focused on musical practice, with warm paper, deep green and brass. Take inspiration from the editorial restraint and interactive demonstrations of Sarvam without copying their brand or assets. Defer decorative polish until the core works.
+## Art direction
+An instrument studio rather than a template dashboard. The primary interaction is
+a single meaningful practice exercise. A measured radial dial is the visual
+signature. Every number or indicator reflects actual application state.
+No decorative grids, gradient text, generic pill clouds, or fake statistics.
+
+## Tokens
+Source of truth: src/theme.css. Semantic color tokens cover page, surface, ink,
+quiet text, borders, primary action, accent, errors, focus, stage and stage
+controls. Light and dark modes share the same token names. Do not set literal
+colors in JSX. Change the theme stylesheet instead.
+Manrope Variable is body/UI; Newsreader Variable is the upright display face
+for the instrument and lesson. Gujarati and Devanagari use self-hosted Noto
+fonts. No cursive typography.
+Spacing: 8-unit rhythm with 4-unit refinements. Buttons have 44px minimum height.
+Use one primary action, restrained 120-180ms transitions, and reduced-motion
+support. Use native inputs and Radix primitives for complex focus behavior.
+
+## Layout
+Header, focus stage, lesson path, structured feedback, and voice coach.
+The CTA is visible above the fold. On small screens a sticky action appears
+only when the stage action is outside the viewport. Never obscure controls.
+Expand preferences only when useful. Keep language options readable in
+their native scripts. Show loading, permission, empty, retry and error states.
+
+## Review references
+- Impeccable: distinguish product states from ornamental UI; avoid template looks.
+- Taste Skill: coherent art direction and verify actual rendered pages.
+- Vercel Web Interface Guidelines: semantic controls and responsive a11y.
+- Make Interfaces Feel Better: optical alignment, restrained feedback.
+- UI/UX Pro Max and Baseline UI: consistent tokens, focus, spacing and affordances.
+- Radix UI: unstyled accessible dialogs. Lucide provides consistent icons.
+No third-party template code was copied into the interface.
+
+## Later visual polish
+Reference: https://www.sarvam.ai/ and the owner-provided homepage screenshot.
+Use the confident editorial hierarchy, generous whitespace, restrained color
+washes and a real interactive product preview as inspiration. Keep our own
+practice-first, instrument-studio identity: warm paper, deep green and brass,
+not Sarvam branding, colors, or assets. Defer the landing-page polish until
+the full measured practice and spoken guidance loop works.

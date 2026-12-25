@@ -1,3 +1,53 @@
-# Hosting
+# Deployment server
 
-No production infrastructure is configured in this initial public scaffold. Plan: portable Hono API, PostgreSQL via standard connection URL and optional static frontend hosting. Store secrets only on the server. Local development will use the API proxy on port 8787. Update this document as deployment is configured.
+## Current verified configuration
+Local development only. pnpm dev starts both services and closes them together. Vite binds 127.0.0.1:5180 and proxies /api to Hono
+127.0.0.1:8787. Without DATABASE_URL, the API uses an ignored embedded PGlite
+database and applies committed SQL migrations locally. No Docker needed.
+With DATABASE_URL it uses ordinary node-postgres and Drizzle. Startup checks
+that the external connection and expected tables are available without altering
+records. pnpm dev:local explicitly chooses the local database instead. Remote migrations
+are never implicit. Node 24 and pnpm are required. See README.md.
+
+A Neon development database was migrated and verified on December 25, 2026
+using certificate and hostname verification (sslmode=verify-full). The seven
+application tables and Drizzle migration metadata are present. Keep database
+credentials out of the repository. Public deployment remains separate.
+
+## Proposed zero-cost hosting
+- Cloudflare Workers with built dist assets for same-origin frontend and API,
+  or Cloudflare Pages behind an equivalent same-origin routing arrangement.
+- Neon free PostgreSQL, connected through Hyperdrive when using Workers.
+- Better Auth uses the app-owned database. Worker adapter defaults to no
+  public signup until verified onboarding is configured.
+- Resend can be added later behind an email adapter. No email service installed.
+- Google Analytics 4 is optional, consent-gated and disabled in Vite development.
+
+The Worker adapter is in server/worker.ts. The actual cloud bindings, origin,
+production database deployment bindings and public DNS are not configured or tested yet. Verify runtime
+limits (including password hashing and database queries) before declaring
+a free-tier public deployment. If necessary use a free Node-compatible host
+for the demo or a self-hosted Node server, leaving application logic unchanged.
+
+## Environment
+Local: .env.local is ignored. See .env.example.
+Server secrets: DATABASE_URL or Hyperdrive binding, BETTER_AUTH_SECRET,
+SARVAM_API_KEY. APP_ORIGIN must match the actual HTTPS origin in production.
+Public build variables: PUBLIC_SITE_URL (HTTPS origin), optional
+VITE_GA_MEASUREMENT_ID (G-... from the GA4 web data stream). Never use VITE_ for secrets.
+The Google tag loads only in production after explicit consent. Disable enhanced
+measurement, Google Signals, advertising personalization, and unwanted connected
+destinations in the GA4 property; the app reports sanitized page views only.
+Verify the opted-in production build with Google Tag Assistant or DebugView, and
+confirm no Google tag request before consent or after choosing Necessary only.
+Generate SQL with pnpm db:generate; apply explicitly with pnpm db:migrate
+only after verifying the target database and obtaining approval.
+
+## Release checklist
+- Verify secrets excluded, database access scoped, cookies secure, quotas active.
+- Confirm Sarvam credits and three actual calls without paid fallback.
+- Review privacy/terms prototype text and configure analytics only if approved.
+- Build with real PUBLIC_SITE_URL; generated sitemap/canonicals use that origin.
+- Serve generated privacy, terms, thanks, and custom 404 routes.
+- Test mobile and desktop entry points; validate sign-in and account isolation.
+- Publish only the fresh repo after explicit approval; never push old history.

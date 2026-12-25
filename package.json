@@ -4,10 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "check": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "dev": "node --env-file-if-exists=.env.local scripts/dev.ts",
+    "build": "tsc --noEmit && vite build && node --env-file-if-exists=.env.local scripts/site-build.ts",
+    "test": "node --test tests/*.test.ts",
+    "preview": "vite preview --host 127.0.0.1",
+    "dev:api": "node --env-file-if-exists=.env.local scripts/dev.ts --api-only",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=.env.local server/db/migrate.ts",
+    "check": "node scripts/check-project.ts && tsc --noEmit",
+    "knip": "knip",
+    "dev:web": "vite --host 127.0.0.1",
+    "dev:local": "node --env-file-if-exists=.env.local scripts/dev.ts --local-db"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
@@ -33,7 +40,9 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
+    "agentation": "3.1.2",
     "drizzle-kit": "0.31.11",
+    "knip": "6.58.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vite": "8.4.6"

@@ -1,9 +1,55 @@
-# Working context
+# AGENTS.md
 
-Swaram Guru is a fresh multilingual music practice companion for the Sarvam Year-End Hackathon. Read PROJECT.md for current status, DESIGN.md for theme guidance, README.md for development and SERVER.md for hosting.
+## Working context
+Swaram Guru is a fresh Sarvam Year-End Hackathon repository, separate from
+Swaram Labs. Primary track: Learn a New Skill. Kickoff Dec 25 00:00 IST.
+Deadline Dec 30 00:00 IST, so Dec 29 is the last full build day.
+The goal is an ongoing, language-accessible practice companion based on
+measured pitch and rhythm, not a generic chatbot or music generator.
 
-Keep source files under 1000 lines (generated lockfiles excepted). Use small, readable modules, stable pinned versions, no emoji or em dashes, no hardcoded UI colors, no decorative grid or generic badges. Use theme tokens, accessible responsive components and loading/error states.
+Read PROJECT.md for current status, DESIGN.md for the UI system, README.md for
+commands, SERVER.md for deployment. Update PROJECT.md after each meaningful
+milestone. Keep this file current as architecture or constraints change.
 
-Voice practice stays on device. Use only server-side Sarvam secrets and explicit learner-initiated spoken requests. Keep authentication and PostgreSQL portable. Do not claim unverified results, fabricate commits, or include pre-event work as new.
+## Engineering
+- Minimal, readable TypeScript, small modules, no unnecessary abstractions.
+- No handwritten source file above 1000 lines. Generated package lockfiles,
+  migration snapshots and asset data are exceptions; never split generated
+  files merely to satisfy a line limit.
+- No emojis, em dashes, decorative AI badges, background grids or generated
+  generic marketing copy in code, UI or project documentation.
+- Use current stable packages, pinned in package.json and lockfile.
+- React, Vite, Tailwind v4, Hono, Drizzle/PostgreSQL, Better Auth.
+- Keep platform integrations behind adapters, no hosted DB/auth lock-in.
+- Run Knip before releasing. Keep Agentation dev-only; no annotation sync.
+- Use theme tokens from src/theme.css, not literal UI colors. No cursive fonts.
+- Prefer accessible components, native forms, explicit loading/error states,
+  Radix modals for dialog interactions and responsive layout.
+- No JavaScript alert, confirm or prompt. Browser/OS microphone permission
+  is unavoidable and must be requested only after a learner initiates capture.
+- Each page needs a descriptive title and metadata. Preserve sitemap, robots,
+  favicon and OG card generation. Images require meaningful alt text or
+  accessible decorative treatment. Compress raster assets.
+- Analytics uses optional GA4 configuration, production only, and explicit user consent.
+  Do not track identities, voice, practice metrics or questions.
 
-Run type checks, tests and build before release. Update PROJECT.md after each milestone.
+## Music and AI
+- Voice practice stays on device. Saaras transcribes only learner-submitted
+  spoken questions. 105B uses real measurement evidence and allowed curriculum.
+  Bulbul speaks concise verbal guidance. No generated songs, protected music
+  or synthesized teacher imitation.
+- Never fabricate accuracy metrics or bypass confidence gates.
+- Authenticated server verifies account; durable per-user and global call caps.
+- Secrets only in ignored environment files or server secret bindings.
+- Tests use synthetic numeric fixtures and mock API responses. Clearly
+  distinguish mock tests, local integration and real provider tests.
+
+## Delivery
+- Real local commits with accurate dates; no artificial streaks.
+- Do not expose private history, credentials or reuse old Swaram code without
+  clear rules and user approval.
+- Before finishing run tests, typecheck and production build. Inspect the
+  actual browser entry point at desktop and mobile when available.
+- Do not apply hosted migrations, public push, provision paid services or
+  deploy without the owner's authorization. The existing Swaram Labs main branch and remote
+  remain separate and untouched; the exploratory local branch is preserved.
