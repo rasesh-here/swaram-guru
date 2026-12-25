@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+.vercel/
+.wrangler/
+
+.guru-pg/
+.guru-dev-secret
+.dev.vars
+.dev.vars.*
+
+wrangler.toml
