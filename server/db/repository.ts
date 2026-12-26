@@ -2,19 +2,21 @@ import {and,desc,eq,lt,sql} from 'drizzle-orm';
 import type {PgDatabase, PgQueryResultHKT} from 'drizzle-orm/pg-core';
 import {z} from 'zod';
 import {schema,practiceProfile,practiceAttempt,usage} from './schema.ts';
-const exerciseId=z.enum(['hold-sa','steady-sa','tap-pulse']);
+const exerciseId=z.enum(['hold-sa','steady-sa','tap-pulse','sargam','palta']);
 const language=z.enum(['gu-IN','hi-IN','en-IN']);
 export const profileInput=z.object({
   saHz:z.number().min(50).max(2000).nullable(),goal:z.string().max(500),language,
   exercise:exerciseId,completed:z.boolean(),lastPracticed:z.iso.date().nullable(),
+  passingAttempts:z.number().int().min(0).max(1).default(0),tutorVoice:z.enum(['female','male']).default('female'),
 }).strict();
 const common=z.object({status:z.literal('measured'),coverage:z.number().min(0).max(1),medianSignedCents:z.number().min(-10000).max(10000),medianAbsoluteCents:z.number().min(0).max(10000),withinTolerance:z.number().min(0).max(1),toleranceCents:z.number().min(10).max(100),correction:z.enum(['raise','lower','steady','on_target'])}).strict();
+const pattern=common.extend({notesMatched:z.number().int().min(0).max(12),notesTotal:z.number().int().min(1).max(12),weakestNote:z.string().max(20),weakestDirection:z.enum(['raise','lower','steady','retry','none'])}).refine(p=>p.notesMatched<=p.notesTotal);
 const rhythm=z.object({status:z.literal('measured'),intervals:z.number().int().min(5).max(99),estimatedBpm:z.number().min(15).max(600),medianAbsoluteErrorMs:z.number().min(0).max(4000),withinTolerance:z.number().min(0).max(1),toleranceMs:z.number().min(0).max(200),correction:z.enum(['faster','slower','steadier','on_target'])}).strict();
 const retry=z.object({status:z.literal('retry'),reason:z.enum(['insufficient_signal','unstable_sa','invalid_input']),coverage:z.number().min(0).max(1).optional()}).strict();
-export const attemptInput=z.object({clientAttemptId:z.uuid(),exerciseId,result:z.union([common,rhythm,retry])}).strict().refine(x=>x.result.status==='retry'||(x.exerciseId==='tap-pulse'?'intervals' in x.result:'medianAbsoluteCents' in x.result),'Measurement does not match exercise');
+export const attemptInput=z.object({clientAttemptId:z.uuid(),exerciseId,result:z.union([common,rhythm,pattern,retry])}).strict().refine(x=>x.result.status==='retry'||(x.exerciseId==='tap-pulse'?'intervals' in x.result:x.exerciseId==='sargam'||x.exerciseId==='palta'?'notesTotal' in x.result:'medianAbsoluteCents' in x.result&&!('notesTotal' in x.result)),'Measurement does not match exercise');
 type ProfileInput=z.infer<typeof profileInput>;
 type AttemptInput=z.infer<typeof attemptInput>;
-const initial:ProfileInput={saHz:null,goal:'',language:'gu-IN',exercise:'hold-sa',completed:false,lastPracticed:null};
+const initial:ProfileInput={saHz:null,goal:'',language:'gu-IN',exercise:'hold-sa',completed:false,lastPracticed:null,passingAttempts:0,tutorVoice:'female'};
 export interface GuruRepository {
   getProfile(userId:string):Promise<ProfileInput>;
   saveProfile(userId:string,input:ProfileInput):Promise<ProfileInput>;
@@ -28,7 +30,7 @@ export function createRepository<T extends PgQueryResultHKT>(db:PgDatabase<T,typ
     async getProfile(userId){
       const [p]=await db.select().from(practiceProfile).where(eq(practiceProfile.userId,userId)).limit(1);
       if(!p)return initial;
-      return profileInput.parse({saHz:p.saHz,goal:p.goal,language:p.language,exercise:p.exercise,completed:p.completed,lastPracticed:p.lastPracticed});
+      return profileInput.parse({saHz:p.saHz,goal:p.goal,language:p.language,exercise:p.exercise,completed:p.completed,lastPracticed:p.lastPracticed,passingAttempts:p.passingAttempts,tutorVoice:p.tutorVoice});
     },
     async saveProfile(userId,input){
       const value=profileInput.parse(input);

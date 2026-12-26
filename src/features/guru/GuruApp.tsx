@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Mic, Timer, RotateCcw, ShieldCheck, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { assessHeldPitch, assessTapTempo, calibrateSa, centsBetween } from './core/assessment';
-import type { Retry, SaCalibration } from './core/assessment';
-import { chooseNextExercise, EXERCISES } from './core/curriculum';
+import { assessHeldPitch, assessTapTempo, assessPattern, noteFrequency, calibrateSa, centsBetween } from './core/assessment';
+import type { Retry, SaCalibration, PatternReport } from './core/assessment';
+import { nextPractice, EXERCISES, PATTERN_SLOT_MS } from './core/curriculum';
 import type { Attempt, ExerciseId } from './core/curriculum';
 import { useGuruCapture } from './core/useGuruCapture';
 import {useReferenceDemo} from './core/useReferenceDemo';
-import {localizedCue,localizedFeedback} from './core/lesson-copy';
+import {localizedCue,localizedFeedback,exerciseName,practiceClosing,patternFeedback} from './core/lesson-copy';
 import {GuruVoice} from './GuruVoice';
 import type {GuruVoiceHandle} from './GuruVoice';
+import {PatternLane} from './PatternLane';
 import {PracticeInstrument} from './PracticeInstrument';
 
 import {usePracticeProfile} from './hooks/usePracticeProfile';
@@ -33,12 +34,18 @@ const retryText:Record<Retry['reason'],string> = {
 };
 
 export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;authenticated?:boolean;onSignIn:()=>void}) {
-  const {progress,setProgress,cloudReady,accountLoading,syncMessage,saveAttempt,syncBeforeVoice}=usePracticeProfile(userId,authenticated);
+  const {progress,setProgress,cloudReady,accountLoading,syncMessage,saveAttempt,syncBeforeVoice,recentAttempts}=usePracticeProfile(userId,authenticated);
   const [attempts,setAttempts]=useState<Attempt[]>([]);
+  const [guided,setGuided]=useState(false);
+  const [autoTurn,setAutoTurn]=useState<{id:number;intent:'guide'|'review'}|null>(null);
+  const turnId=useRef(0);
+  const queueGuidance=(intent:'guide'|'review')=>{if(guided&&authenticated&&cloudReady){setAutoTurn({id:++turnId.current,intent});requestAnimationFrame(()=>document.getElementById('guru')?.scrollIntoView({block:'start',behavior:'smooth'}));}};
   const [preferencesOpen,setPreferencesOpen]=useState(!progress.goal);
   const [stageMode,setStageMode]=useState<'calibration'|'practice'>('calibration');
   const [calibration,setCalibration]=useState<SaCalibration|Retry|null>(null);
   const [result,setResult]=useState<Attempt|null>(null);
+  const [patternResult,setPatternResult]=useState<PatternReport|null>(null);
+  const [patternError,setPatternError]=useState('');
   const [tapCount,setTapCount]=useState(0);
   const [tapElapsed,setTapElapsed]=useState(0);
   const [tapping,setTapping]=useState(false);
@@ -56,27 +63,47 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
   const finishAttempt=(attempt:Attempt)=>{
     setResult(attempt);
     saveAttempt(attempt);
-    const next=[...attempts,attempt];
-    setAttempts(next);
-    const decision=chooseNextExercise(next);
-    setProgress(p=>({...p,exercise:decision.exerciseId,lastPracticed:new Date().toISOString().slice(0,10),completed:decision.reason==='practice_complete'}));
+    setAttempts(previous=>[...previous,attempt]);
+    setProgress(p=>{
+      const decision=nextPractice(p.exercise,p.passingAttempts,attempt);
+      return {...p,exercise:decision.exerciseId,passingAttempts:decision.passingAttempts,lastPracticed:new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),completed:decision.reason==='practice_complete'};
+    });
+    queueGuidance('review');
   };
   function calibrate(){
-    setStageMode('calibration');setCalibration(null);setResult(null);
+    setStageMode('calibration');setCalibration(null);setResult(null);setPatternResult(null);setPatternError('');
     void capture.capture(4000,w=>{
       const r=calibrateSa(w);setCalibration(r);
       if(r.status==='measured') {
         setAttempts([]);
-        setProgress(p=>({...p,saHz:r.saHz,exercise:'hold-sa',completed:false}));
+        setProgress(p=>({...p,saHz:r.saHz,exercise:'hold-sa',completed:false,passingAttempts:0,lastPracticed:null}));
+        queueGuidance('guide');
       }
     });
   }
   function startPitch(){
-    if(progress.saHz===null || exercise.kind!=='pitch')return;
-    setStageMode('practice');setResult(null);
+    if(progress.completed || progress.saHz===null || exercise.kind==='tap')return;
+    setStageMode('practice');setResult(null);setCalibration(null);setPatternResult(null);setPatternError('');
     const target=progress.saHz;
+    if(exercise.kind==='pattern'&&exercise.notes){
+      const notes=exercise.notes;
+      if(notes.some(degree=>noteFrequency(target,degree)>2000)){setPatternError('Your reference is too high for this drill. Set a comfortable lower Sa first.');return;}
+      const id=exercise.id as 'sargam'|'palta';
+      void capture.capture(exercise.durationMs,w=>{const report=assessPattern(w,target,notes,PATTERN_SLOT_MS,exercise.toleranceCents);setPatternResult(report);finishAttempt({exerciseId:id,result:report.summary});});
+      return;
+    }
     const id=exercise.id as 'hold-sa'|'steady-sa';
     void capture.capture(exercise.durationMs,w=>finishAttempt({exerciseId:id,result:assessHeldPitch(w,target,exercise.toleranceCents)}));
+  }
+  function playExample(){
+    if(exercise.kind==='tap'){void demo.play({kind:'pulse',bpm:exercise.targetBpm??60});return;}
+    if(progress.saHz===null)return;
+    if(exercise.notes){
+      const frequencies=exercise.notes.map(degree=>noteFrequency(progress.saHz!,degree));
+      if(frequencies.some(hz=>hz>2000)){setPatternError('Set a lower comfortable Sa before this exercise.');return;}
+      void demo.play({kind:'pattern',frequencies,slotMs:PATTERN_SLOT_MS});return;
+    }
+    void demo.play({kind:'pitch',frequency:progress.saHz});
   }
   function stopTap(cancel=false){
     if(tapTimer.current!==null)window.clearInterval(tapTimer.current);
@@ -84,7 +111,8 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
     if(!cancel)finishAttempt({exerciseId:'tap-pulse',result:assessTapTempo(tapTimes.current,EXERCISES['tap-pulse'].targetBpm!)});
   }
   function startTap(){
-    setResult(null);setTapCount(0);setTapElapsed(0);tapTimes.current=[];tapStart.current=performance.now();setTapping(true);
+    if(progress.completed)return;
+    setResult(null);setCalibration(null);setPatternResult(null);setPatternError('');setTapCount(0);setTapElapsed(0);tapTimes.current=[];tapStart.current=performance.now();setTapping(true);
     tapTimer.current=window.setInterval(()=>{
       const e=performance.now()-tapStart.current;setTapElapsed(Math.min(e,exercise.durationMs));
       if(e>=exercise.durationMs)stopTap();
@@ -94,7 +122,9 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
     if(!tapping)return;
     tapTimes.current.push(performance.now());setTapCount(tapTimes.current.length);
   }
-  const liveCents = capture.frequency&&capture.frequency>=50&&capture.frequency<=2000&&progress.saHz ? Math.round(centsBetween(capture.frequency,progress.saHz)) : null;
+  const patternIndex=exercise.notes?Math.min(exercise.notes.length-1,demo.active?demo.step:capture.phase==='recording'?Math.floor(capture.elapsed/PATTERN_SLOT_MS):0):0;
+  const activeTarget=progress.saHz!==null&&exercise.notes?noteFrequency(progress.saHz,exercise.notes[patternIndex]):progress.saHz;
+  const liveCents=capture.frequency&&capture.frequency>=50&&capture.frequency<=2000&&activeTarget!==null&&activeTarget<=2000?Math.round(centsBetween(capture.frequency,activeTarget)):null;
   const duration=capture.duration;
   const pulseMs=60000/(exercise.targetBpm??60);
   const pulse=tapping && tapElapsed%pulseMs<150;
@@ -115,14 +145,15 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
   const mode=calibrating?'calibration':exercise.kind==='tap'?'tap':'pitch';
   const name=calibrating?'Find your Sa':exercise.title;
   const description=localizedCue(progress.language,calibrating?'calibration':exercise.id,calibrating?'Take a breath and sustain a comfortable note for four seconds. This becomes your personal reference pitch.':exercise.instruction);
-  const action=calibrating?calibrate:exercise.kind==='pitch'?startPitch:startTap;
-  const actionLabel=calibrating?'Calibrate my Sa':exercise.kind==='pitch'?'Begin hold':'Begin rhythm';
+  const action=calibrating?calibrate:exercise.kind!=='tap'?startPitch:startTap;
+  const actionLabel=calibrating?'Calibrate my Sa':exercise.kind==='pattern'?'Begin swar practice':exercise.kind==='pitch'?'Begin hold':'Begin rhythm';
+  const resetPath=()=>{setGuided(false);setAutoTurn(null);setAttempts([]);setResult(null);setPatternResult(null);setPatternError('');setProgress(p=>({...p,exercise:'hold-sa',completed:false,passingAttempts:0,lastPracticed:null}));};
   const active=capture.phase!=='idle'||tapping;
   const elapsed=tapping?tapElapsed:capture.elapsed;
   const stageDuration=tapping?exercise.durationMs:capture.phase==='recording'?duration:calibrating?4000:exercise.durationMs;
   const timeRemaining=Math.max(0,Math.ceil((stageDuration-elapsed)/1000));
   const currentIndex=Object.keys(EXERCISES).indexOf(progress.exercise)+1;
-  const foundation=[{title:'Find your reference',duration:'Calibration',done:progress.saHz!==null,active:progress.saHz===null},...Object.values(EXERCISES).map((e,i)=>({title:e.id==='hold-sa'?'Hold your Sa':e.title,duration:e.kind==='pitch'?e.durationMs/1000+' sec hold':e.targetBpm+' BPM',done:progress.completed||progress.saHz!==null&&i+1<currentIndex,active:progress.saHz!==null&&!progress.completed&&i+1===currentIndex}))];
+  const foundation=[{title:'Find your reference',duration:'Calibration',done:progress.saHz!==null,active:progress.saHz===null},...Object.values(EXERCISES).map((e,i)=>({title:e.id==='hold-sa'?'Hold your Sa':e.title,duration:e.kind==='pattern'?e.notes?.length+' swars':e.kind==='pitch'?e.durationMs/1000+' sec hold':e.targetBpm+' BPM',done:progress.completed||progress.saHz!==null&&i+1<currentIndex,active:progress.saHz!==null&&!progress.completed&&i+1===currentIndex}))];
   const today=new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'short'}).format(new Date());
 
   return (
@@ -137,25 +168,28 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
       </header>
       <div className="studio-grid">
         <div className="studio-main">
-          <GuruVoice ref={guru} onPractice={()=>{if(practicing||accountLoading||demo.active)return;document.getElementById("practice-stage")?.scrollIntoView({block:"start"});action()}} language={progress.language} exercise={progress.exercise} goal={progress.goal} evidence={result?.result} disabled={practicing||accountLoading||demo.active} authorized={authenticated&&cloudReady} authenticated={authenticated} beforeAsk={syncBeforeVoice} onBusyChange={setVoiceBusy} onSignIn={onSignIn}/>
+          <GuruVoice ref={guru} guided={guided} onGuidedChange={enabled=>{setGuided(enabled);setAutoTurn(null)}} autoTurn={autoTurn} completed={progress.completed} hadPractice={progress.lastPracticed!==null} passingAttempts={progress.passingAttempts} onPractice={()=>{if(practicing||accountLoading||demo.active)return;document.getElementById('practice-stage')?.scrollIntoView({block:'start'});if(progress.saHz!==null&&exercise.kind==='pattern')playExample();else action()}} language={progress.language} tutorVoice={progress.tutorVoice} onVoiceChange={tutorVoice=>setProgress(p=>({...p,tutorVoice}))} exercise={progress.exercise} goal={progress.goal} evidence={result?.result} disabled={practicing||accountLoading||demo.active} authorized={authenticated&&cloudReady} authenticated={authenticated} beforeAsk={syncBeforeVoice} onBusyChange={setVoiceBusy} onSignIn={onSignIn}/>
           <article className="stage" id="practice-stage" aria-label={name}>
             <div className="stage-copy">
-              <div className="stage-label">{calibrating?'Start here':exercise.kind==='tap'?'Laya / timing':'Sur / pitch'}</div>
-              <h2>{name}</h2>
-              <p lang={progress.language}>{description}</p>
+              <div className="stage-label">{calibrating?'Start here':exercise.kind==='tap'?'Laya / timing':exercise.kind==='pattern'?'Swar / alankar':'Sur / pitch'}</div>
+              <h2>{progress.completed?'Foundation complete':name}</h2>
+              <p lang={progress.language}>{progress.completed?'You have completed the foundation exercises. Rest, or repeat them to keep your sur and laya fresh.':description}</p>
               <div className="stage-actions">
-                {tapping?<Button ref={tapRef} onClick={tap}><Timer size={18}/>Tap pulse</Button>:<Button ref={actionRef} disabled={busy} onClick={action}>{exercise.kind==='tap'&&!calibrating?<Timer size={18}/>:<Mic size={18}/>} {capture.phase==='requesting'?'Requesting mic':capture.phase==='recording'?'Listening':actionLabel}<ArrowRight size={16} aria-hidden="true"/></Button>}
-                {!calibrating&&!active&&(demo.active?<Button variant="outline" onClick={demo.stop}>Stop example</Button>:<Button variant="outline" disabled={busy} onClick={()=>{if(exercise.kind==='tap')void demo.play({kind:'pulse',bpm:exercise.targetBpm??60});else if(progress.saHz!==null)void demo.play({kind:'pitch',frequency:progress.saHz})}}>{exercise.kind==='tap'?'Hear four beats':'Hear your Sa'}</Button>)}
+                {progress.completed?<Button disabled={busy} onClick={resetPath}><RotateCcw size={16}/>Practise foundation again</Button>:tapping?<Button ref={tapRef} onClick={tap}><Timer size={18}/>Tap pulse</Button>:<Button ref={actionRef} disabled={busy} onClick={action}>{exercise.kind==='tap'&&!calibrating?<Timer size={18}/>:<Mic size={18}/>} {capture.phase==='requesting'?'Requesting mic':capture.phase==='recording'?'Listening':actionLabel}<ArrowRight size={16} aria-hidden="true"/></Button>}
+                {!calibrating&&!active&&!progress.completed&&(demo.active?<Button variant="outline" onClick={demo.stop}>Stop example</Button>:<Button variant="outline" disabled={busy} onClick={playExample}>{exercise.kind==='tap'?'Hear four beats':exercise.kind==='pattern'?'Hear the pattern':'Hear your Sa'}</Button>)}
                 {capture.phase!=='idle'&&<Button variant="outline" onClick={capture.cancel}>Cancel</Button>}
                 {tapping&&<Button variant="outline" onClick={()=>stopTap(true)}>Cancel</Button>}
               </div>
+              {patternError&&<p role="alert" className="error">{patternError}</p>}
               {demo.error&&<p role="alert" className="error">{demo.error}</p>}
               {demo.active&&<p role="status" className="stage-note">Listen first. Practise after the example ends.</p>}
               {capture.error&&<p role="alert" className="error">{capture.error}</p>}
               {capture.phase==='requesting'&&<p role="status" className="stage-note">Allow microphone access in your browser to continue.</p>}
+              {!calibrating&&!progress.completed&&<div className="lesson-streak" aria-label={`${progress.passingAttempts} of 2 consecutive passes`}><span data-filled={progress.passingAttempts>=1}/><span data-filled={false}/><small>{progress.passingAttempts} of 2 steady attempts</small></div>}
               <p className="stage-note"><ShieldCheck size={14} aria-hidden="true"/> Singing stays on this device</p>
             </div>
-            <PracticeInstrument mode={mode} phase={capture.phase} tapping={tapping} frequency={capture.frequency} target={progress.saHz} cents={liveCents} elapsed={active?elapsed:0} duration={stageDuration} tapCount={tapCount} bpm={exercise.targetBpm??60} pulse={pulse}/>
+            <PracticeInstrument mode={mode} phase={capture.phase} tapping={tapping} frequency={capture.frequency} target={calibrating?progress.saHz:activeTarget} cents={liveCents} elapsed={active?elapsed:0} duration={stageDuration} tapCount={tapCount} bpm={exercise.targetBpm??60} pulse={pulse}/>
+            {!calibrating&&!progress.completed&&exercise.notes&&<PatternLane notes={exercise.notes} language={progress.language} activeIndex={patternIndex} active={demo.active||capture.phase==='recording'} listening={demo.active}/>}
             <div className="stage-bottom"><span>{active?<strong>{timeRemaining}s remaining</strong>:<strong>{Math.round(stageDuration/1000)} sec exercise</strong>}</span><span>{progress.saHz===null?'Reference not set':('Reference '+progress.saHz.toFixed(1)+' Hz')}</span></div>
           </article>
           {calibration&&<div className="result-sheet" role="status">
@@ -164,10 +198,11 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
           </div>}
           {result&&<article className="result-sheet" aria-live="polite">
             <div className="section-heading"><h3>{EXERCISES[result.exerciseId].title}</h3><span className="small-note">Your last attempt</span></div>
+            {patternResult&&patternResult.notes.length>0&&<PatternLane notes={patternResult.notes.map(note=>note.degree)} language={progress.language} results={patternResult.notes} activeIndex={-1} active={false} listening={false}/>}
             {result.result.status==='retry'?<p>{retryText[result.result.reason]}</p>:<>
-              <p lang={progress.language}>{localizedFeedback(progress.language,result.result.correction,feedback[result.result.correction])}</p>
+              <p lang={progress.language}>{progress.completed?practiceClosing(progress.language):'notesTotal' in result.result?patternFeedback(progress.language,result.result):result.exerciseId!==progress.exercise?localizedFeedback(progress.language,'advance','Good work. Now try the next exercise.')+' '+exerciseName(progress.language,progress.exercise):localizedFeedback(progress.language,result.result.correction,feedback[result.result.correction])}</p>
               <div className="metric-strip">
-                <Metric title="Within tolerance" value={percent(result.result.withinTolerance)}/>
+                <Metric title={'notesTotal' in result.result?'Swars matched':'Within tolerance'} value={'notesTotal' in result.result?result.result.notesMatched+'/'+result.result.notesTotal:percent(result.result.withinTolerance)}/>
                 {'medianAbsoluteCents' in result.result?<><Metric title="Median pitch error" value={result.result.medianAbsoluteCents+' cents'}/><Metric title="Voiced coverage" value={percent(result.result.coverage)}/></>:<><Metric title="Estimated tempo" value={result.result.estimatedBpm+' BPM'}/><Metric title="Median timing error" value={result.result.medianAbsoluteErrorMs+' ms'}/></>}
               </div>
               <p className="flex items-center gap-2"><ArrowRight size={16}/>{progress.completed?'Foundation complete. Well done.':('Up next: '+EXERCISES[progress.exercise].title)}</p>
@@ -178,15 +213,17 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
         </div>
         <aside className="journey" id="journey" aria-label="Your learning path">
           <div className="flex items-center gap-2"><BookOpen size={18} aria-hidden="true"/><h2 className="journey-title">Foundation</h2></div>
-          <p className="journey-caption">Build pitch control and a steady pulse, at your pace.</p>
+          <p className="journey-caption">Build sur, laya and elementary sargam patterns, at your pace.</p>
           <ol className="journey-steps">
             {foundation.map((step,i)=><li key={step.title} className={'journey-step '+(step.active?'current':step.done?'done':'')} aria-current={step.active?'step':undefined}>
               <span className="step-number">{step.done?<Check size={15} aria-label="Complete"/>:String(i+1).padStart(2,'0')}</span>
               <div><p className="step-name">{step.title}</p><p className="step-meta">{step.active?'In practice':step.done?'Completed':step.duration}</p></div>
             </li>)}
           </ol>
+          <div className="meta-row"><span>Current exercise</span><strong>{progress.completed?'Complete':progress.saHz===null?'Calibration':`${progress.passingAttempts}/2 steady attempts`}</strong></div>
           <div className="meta-row"><span>This session</span><strong>{attempts.length} {attempts.length===1?'attempt':'attempts'}</strong></div>
-          <div className="meta-row"><span>Last practice</span><strong>{progress.lastPracticed??'Not yet'}</strong></div>
+          <div className="meta-row"><span>Last practice</span><strong>{recentAttempts[0]?new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short'}).format(new Date(recentAttempts[0].recordedAt)):'Not yet'}</strong></div>
+          {recentAttempts.length>0&&<section className="practice-history" aria-label="Recent practice"><h3>Recent attempts</h3><ul>{recentAttempts.slice(0,3).map(item=><li key={item.id}><div><strong>{EXERCISES[item.exerciseId].title}</strong><small>{new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(new Date(item.recordedAt))}</small></div><span>{item.accuracy===null?'Retry':percent(item.accuracy)}</span></li>)}</ul><p className="small-note">Measured attempts, not recordings.</p></section>}
           <details className="profile" open={preferencesOpen} onToggle={e=>setPreferencesOpen(e.currentTarget.open)}>
             <summary>Practice preferences <ChevronDown size={17} className="chevron" aria-hidden="true"/></summary>
             <p className="small-note" role="status">{syncMessage}. Your singing audio is not stored.</p>
@@ -200,13 +237,13 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
             </label>
             <div className="mt-4 flex flex-wrap gap-2">
               {progress.saHz!==null&&<Button variant="outline" disabled={busy} onClick={calibrate}>Recalibrate Sa</Button>}
-              <Button variant="ghost" disabled={busy} onClick={()=>{setAttempts([]);setResult(null);setProgress(p=>({...p,exercise:'hold-sa',completed:false}))}}><RotateCcw size={15}/>Restart path</Button>
+              <Button variant="ghost" disabled={busy} onClick={resetPath}><RotateCcw size={15}/>Restart path</Button>
             </div>
           </details>
           <p className="small-note mt-5">Rest whenever you need. Swaram Guru complements human music teachers; it does not replace them.</p>
         </aside>
       </div>
-      <div className={'mobile-action '+(mobileAction&&!active&&!voiceBusy?'visible':'')}><span>{calibrating?'Set your Sa':'Current practice'}</span><Button disabled={busy} onClick={()=>{document.getElementById('practice')?.scrollIntoView({block:'start'});action()}}>{actionLabel}<ArrowRight size={16}/></Button></div>
+      <div className={'mobile-action '+(mobileAction&&!active&&!voiceBusy&&!progress.completed?'visible':'')}><span>{calibrating?'Set your Sa':'Current practice'}</span><Button disabled={busy} onClick={()=>{document.getElementById('practice')?.scrollIntoView({block:'start'});action()}}>{actionLabel}<ArrowRight size={16}/></Button></div>
     </section>
   );
 }

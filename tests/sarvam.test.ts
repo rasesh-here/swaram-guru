@@ -15,7 +15,7 @@ test('Saaras REST contract: real multipart and actual audio MIME',async()=>{
 test('105B REST contract: schema-bounded single allowed lesson',async()=>{
  const provider=createSarvamProvider({apiKey:'mock-key',fetcher:async(url,init)=>{
   assert.equal(url,'https://api.sarvam.ai/v2/chat/completions');assert.equal(new Headers(init!.headers).get('authorization'),'Bearer mock-key');
-  const body=JSON.parse(init!.body as string);assert.equal(body.model,'sarvam-105b');assert.deepEqual(body.response_format.json_schema.schema.properties.nextExerciseId.enum,['hold-sa']);assert.equal(body.reasoning_effort,'none');const context=JSON.parse(body.messages[1].content);assert.equal(context.intent,'question');assert.equal(context.currentExercise.durationSeconds,4);
+  const body=JSON.parse(init!.body as string);assert.equal(body.model,'sarvam-105b');assert.deepEqual(body.response_format.json_schema.schema.properties.nextExerciseId.enum,['hold-sa']);assert.equal(body.reasoning_effort,'none');const context=JSON.parse(body.messages[1].content);assert.equal(context.intent,'question');assert.equal(context.currentExercise.durationSeconds,4);assert.equal(context.currentExercise.name,'સા પકડી રાખવો');assert.ok(!('allowedExercises' in context));
   return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({feedback:'Retry gently',nextExerciseId:'hold-sa'})}}]});
  }});
  assert.deepEqual(await provider.coach(lesson),{feedback:'Retry gently',nextExerciseId:'hold-sa'});
@@ -28,10 +28,12 @@ test('Bulbul REST contract: prose, persona, codec and language',async()=>{
  }});
  assert.equal((await provider.speak('Practice gently','gu-IN')).mimeType,'audio/mpeg');
 });
-test('Bulbul selects a dedicated language persona',async()=>{
- const expected={'gu-IN':'pooja_gu_conversational','hi-IN':'mani_hi_conversational','en-IN':'aparna_en_edtech'};
- const provider=createSarvamProvider({apiKey:'mock-key',fetcher:async(_url,init)=>{const body=JSON.parse(init!.body as string);assert.equal(body.speaker,expected[body.language_code as keyof typeof expected]);return Response.json({audios:['AQID']})}});
- for(const language of ['gu-IN','hi-IN','en-IN'] as const)await provider.speak('Practice gently',language);
+test('Bulbul selects both dedicated personas for each supported language',async()=>{
+ const expected=['pooja_gu_conversational','bhavik_gu_conversation','roopa_hi_companion','mani_hi_conversational','aparna_en_edtech','dev_en_conversational'];
+ let index=0;
+ const provider=createSarvamProvider({apiKey:'mock-key',fetcher:async(_url,init)=>{const body=JSON.parse(init!.body as string);assert.equal(body.speaker,expected[index++]);return Response.json({audios:['AQID']})}});
+ for(const language of ['gu-IN','hi-IN','en-IN'] as const)for(const voice of ['female','male'] as const)await provider.speak('Practice gently',language,voice);
+ assert.equal(index,6);
 });
 test('oversized/invalid input fails before any upstream fetch',async()=>{
  const provider=createSarvamProvider({apiKey:'mock-key',fetcher:async()=>{throw Error('unexpected fetch')}});
@@ -50,4 +52,28 @@ test('malformed responses fail safely',async()=>{
  const provider=createSarvamProvider({apiKey:'mock-key',fetcher:async()=>Response.json({choices:[{finish_reason:'length',message:{content:''}}]})});
  await assert.rejects(provider.coach(lesson),{code:'bad_response'});
  await assert.rejects(provider.speak('Practice','gu-IN'),{code:'bad_response'});
+});
+
+test('native coach never reads exercise IDs aloud and ends a completed lesson',async()=>{
+ let calls=0;
+ const provider=createSarvamProvider({apiKey:'mock-key',fetcher:async(_url,init)=>{
+  calls++;
+  const body=JSON.parse(init!.body as string),context=JSON.parse(body.messages[1].content);
+  assert.equal(context.evidence.lastExercise,'સરખો તાલ રાખવો');
+  assert.ok(!('lastExerciseId' in context.evidence));
+  return Response.json({choices:[{message:{content:JSON.stringify({feedback:'ફરીથી tap-pulse કરો.',nextExerciseId:'tap-pulse'})}}]});
+ }});
+ const input={...lesson,allowedExercises:['tap-pulse'] as const,intent:'review' as const,evidence:{lastExerciseId:'tap-pulse',status:'measured',foundationCompleted:false}};
+ const corrected=await provider.coach(input);assert.ok(!corrected.feedback.includes('tap-pulse'));assert.equal(calls,1);
+ const finished=await provider.coach({...input,evidence:{...input.evidence,foundationCompleted:true}});
+ assert.ok(finished.feedback.includes('પૂરો થયો'));assert.equal(calls,1);
+});
+
+test('pattern feedback uses measured note and direction, never an LLM guess',async()=>{
+ let calls=0;
+ const provider=createSarvamProvider({apiKey:'mock-key',fetcher:async()=>{calls++;throw Error('pattern review must use measured correction')}});
+ const answer=await provider.coach({...lesson,intent:'review',tutorVoice:'male',allowedExercises:['sargam'],evidence:{status:'measured',notesMatched:6,notesTotal:7,weakestNote:'Ga',weakestDirection:'lower'}});
+ assert.ok(answer.feedback.includes('ગા સ્વર થોડો ઊંચો હતો'));
+ assert.ok(answer.feedback.includes('નીચો લેવાનો'));
+ assert.equal(calls,0);
 });

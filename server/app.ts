@@ -48,9 +48,9 @@ export function createApp(config:AppConfig){
       reserveTurn:()=>config.repo.reserveTurn(id,config.perUserTurns,config.globalTurns),
       trustedContext:async()=>{
         const p=await config.repo.getProfile(id),history=await config.repo.history(id),last=history[0];
-        return {language:p.language,exercise:p.exercise,goal:p.goal,evidence:{
-          calibrated:p.saHz!==null,saHz:p.saHz,foundationCompleted:p.completed,lastPracticed:p.lastPracticed,
-          ...(p.saHz!==null&&last?{...(last.evidence as Record<string,unknown>),lastExerciseId:last.exerciseId}:{})
+        return {language:p.language,exercise:p.exercise,goal:p.goal,tutorVoice:p.tutorVoice,evidence:{
+          calibrated:p.saHz!==null,saHz:p.saHz,foundationCompleted:p.completed,lastPracticed:p.lastPracticed,passingAttempts:p.passingAttempts,
+          ...(p.saHz!==null&&p.lastPracticed!==null&&last?{...(last.evidence as Record<string,unknown>),lastExerciseId:last.exerciseId}:{})
         }};
       }
     });

@@ -32,6 +32,22 @@
 .stage .btn-primary { background: var(--stage-button); color: var(--stage-button-ink); }
 .stage .btn-outline, .stage .btn-ghost { border-color: var(--stage-line); color: var(--stage-ink); background: transparent; }
 .stage .btn-outline:hover, .stage .btn-ghost:hover { background: var(--stage-line); }
+.lesson-streak { display:flex; align-items:center; gap:7px; margin-top:16px; color:var(--stage-muted); }
+.lesson-streak span { width:24px; height:5px; background:var(--stage-line); border-radius:3px; }
+.lesson-streak span[data-filled=true] { background:var(--stage-strong); }
+.lesson-streak small { font-size:11px; margin-left:3px; }
+.pattern-lane { grid-column:1/-1; margin-top:12px; }
+.pattern-lane .pattern-caption { color:inherit; font-size:12px; opacity:.8; margin-bottom:10px; }
+.pattern-notes { display:grid; grid-template-columns:repeat(auto-fit,minmax(42px,1fr)); gap:6px; }
+.pattern-note { display:grid; place-items:center; min-height:52px; border:1px solid var(--line); border-radius:7px; padding:5px 3px; background:var(--surface-muted); color:var(--ink); text-align:center; }
+.pattern-note strong { font-size:16px; font-weight:800; }
+.pattern-note small { font-size:9px; font-weight:650; color:var(--quiet); }
+.stage .pattern-note { border-color:var(--stage-line); background:transparent; color:var(--stage-ink); }
+.stage .pattern-note small { color:var(--stage-muted); }
+.stage .pattern-note[data-state=current] { background:var(--stage-button); color:var(--stage-button-ink); border-color:var(--stage-button); }
+.stage .pattern-note[data-state=current] small { color:inherit; }
+.pattern-note[data-state=match] { border-color:var(--primary); }
+.pattern-note[data-state=retry] { border-color:var(--danger); }
 .stage-note { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--stage-muted); margin-top: 12px; }
 .instrument { display: grid; justify-items: center; min-width: 0; color: var(--stage-ink); gap: 8px; }
 .dial { width: min(100%, 270px); aspect-ratio: 1; position: relative; }
@@ -77,6 +93,14 @@
 .step-name { font-size: 13px; font-weight: 750; margin-top: 2px; }
 .step-meta { color: var(--quiet); font-size: 11px; line-height: 1.5; margin-top: 4px; }
 .journey-step.current .step-meta { color: var(--accent); font-weight: 700; }
+.practice-history { margin-top:20px; padding-top:16px; border-top:1px solid var(--line); }
+.practice-history h3 { font-size:13px; font-weight:750; margin-bottom:8px; }
+.practice-history ul { list-style:none; margin:0; padding:0; }
+.practice-history li { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--line); font-size:12px; }
+.practice-history li strong,.practice-history li small { display:block; }
+.practice-history li small { color:var(--quiet); font-size:10px; margin-top:3px; }
+.practice-history li span { font-weight:750; color:var(--primary); }
+.practice-history>p { margin-top:8px; }
 .profile { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 18px; }
 .profile summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 43px; font-size: 14px; font-weight: 800; list-style: none; }
 .profile summary::-webkit-details-marker { display: none; }
@@ -102,6 +126,12 @@
 .guru-heading h2 { font-size:21px; font-weight:750; line-height:1.2; letter-spacing:-.04em; margin-top:3px; }
 .guru-language { color:var(--quiet); font-size:13px; white-space:nowrap; }
 .guru-opening { font-family:var(--font-sans); font-size:15px; line-height:1.7; margin-top:16px; color:var(--ink); }
+.voice-choice { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; }
+.voice-options { display:flex; padding:3px; border:1px solid var(--line); border-radius:8px; background:var(--surface-muted); }
+.voice-options button { color:var(--quiet); font-size:12px; font-weight:700; padding:8px 13px; border-radius:5px; }
+.voice-options button[aria-pressed=true] { background:var(--surface); color:var(--ink); box-shadow:0 1px 3px var(--line); }
+.voice-options button:disabled { opacity:.55; }
+.voice-choice .btn { min-height:36px; padding:6px 10px; }
 .guru-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:14px; }
 .guru-actions .small-note { flex:1; min-width:160px; }
 .voice-panel .voice-intro { max-width: 62ch; font-size: 13px; color: var(--quiet); line-height: 1.65; }

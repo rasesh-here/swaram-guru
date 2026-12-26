@@ -41,6 +41,7 @@ milestone. Keep this file current as architecture or constraints change.
 - Never fabricate accuracy metrics or bypass confidence gates.
 - Authenticated server verifies account; durable per-user and global call caps.
 - Secrets only in ignored environment files or server secret bindings.
+- One explicit guided-mode start authorizes automatic verbal corrections for completed practice attempts in that session. Never start recording or speaking without a user action; preserve manual practice when voice fails. The two-pass exercise streak persists in PostgreSQL and local storage.
 - Tests use synthetic numeric fixtures and mock API responses. Clearly
   distinguish mock tests, local integration and real provider tests.
 
@@ -53,3 +54,5 @@ milestone. Keep this file current as architecture or constraints change.
 - Do not apply hosted migrations, public push, provision paid services or
   deploy without the owner's authorization. The existing Swaram Labs main branch and remote
   remain separate and untouched; the exploratory local branch is preserved.
+
+- Swaram's male/female tutor choice selects a real Bulbul persona for each supported language. The six preview clips contain only original spoken practice greetings. The visual sargam and palta drills use equal-tempered isolated reference notes; local, measured swar errors determine the correction direction, not an LLM guess. Never claim raga-specific tuning or mastery.

@@ -26,6 +26,9 @@ export interface PitchAssessment {
   toleranceCents: number;
   correction: 'raise' | 'lower' | 'steady' | 'on_target';
 }
+export interface PatternAssessment extends PitchAssessment { notesMatched:number; notesTotal:number; weakestNote:string; weakestDirection:'raise'|'lower'|'steady'|'retry'|'none' }
+export type PatternNote={degree:number;result:PitchAssessment|Retry};
+export interface PatternReport {summary:PatternAssessment|Retry;notes:PatternNote[]}
 export interface RhythmAssessment {
   status: 'measured';
   intervals: number;
@@ -112,4 +115,27 @@ export function assessTapTempo(timestampsMs: readonly number[], targetBpm: numbe
   const ratio = errors.filter(i=>i<=tolerance).length/errors.length;
   const correction = ratio >= 0.75 ? 'on_target' : medianInterval > target+tolerance ? 'faster' : medianInterval < target-tolerance ? 'slower' : 'steadier';
   return {status:'measured',intervals:intervals.length,estimatedBpm:round(60000/medianInterval),medianAbsoluteErrorMs:round(quantile(errors.map(value=>({value,weight:1})),0.5)),withinTolerance:round(ratio,3),toleranceMs:round(tolerance),correction};
+}
+
+const SWARS:Record<number,string>={0:'Sa',2:'Re',4:'Ga',5:'Ma',7:'Pa',9:'Dha',11:'Ni',12:"Sa'"};
+export const noteName=(degree:number)=>SWARS[degree]??'Swar';
+export const noteFrequency=(saHz:number,degree:number)=>saHz*2**(degree/12);
+export function assessPattern(w:CaptureWindow,saHz:number,degrees:readonly number[],slotMs:number,toleranceCents=50):PatternReport {
+ const invalid=():PatternReport=>({summary:{status:'retry',reason:'invalid_input'},notes:[]});
+ if(!isValidHz(saHz)||!Number.isFinite(slotMs)||slotMs<1800||degrees.length<2||degrees.length>12||w.endMs-w.startMs!==degrees.length*slotMs||degrees.some(degree=>!(degree in SWARS)||!isValidHz(noteFrequency(saHz,degree))))return invalid();
+ const notes=degrees.map((degree,i)=>{
+  // Allow the singer time to move to the next swar before scoring.
+  const startMs=w.startMs+i*slotMs+250,endMs=w.startMs+(i+1)*slotMs;
+  const observations=w.observations.filter(o=>o.timestampMs>=startMs&&o.timestampMs<endMs);
+  return {degree,result:assessHeldPitch({startMs,endMs,observations},noteFrequency(saHz,degree),toleranceCents)};
+ });
+ const measured=notes.filter((n):n is {degree:number;result:PitchAssessment}=>n.result.status==='measured');
+ const coverage=round(notes.reduce((sum,n)=>sum+(n.result.coverage??0),0)/notes.length,3);
+ if(measured.length<Math.ceil(notes.length*.6))return {summary:{status:'retry',reason:'insufficient_signal',coverage},notes};
+ const matched=measured.filter(n=>n.result.withinTolerance>=.75).length;
+ const signed=quantile(measured.map(n=>({value:n.result.medianSignedCents,weight:1})),.5);
+ const median=quantile(measured.map(n=>({value:n.result.medianAbsoluteCents,weight:1})),.5);
+ const weakest=[...notes].sort((a,b)=>(a.result.status==='retry'?-1:a.result.withinTolerance)-(b.result.status==='retry'?-1:b.result.withinTolerance))[0];
+ const ratio=matched/notes.length;
+ return {notes,summary:{status:'measured',coverage,medianSignedCents:round(signed),medianAbsoluteCents:round(median),withinTolerance:round(ratio,3),toleranceCents,correction:ratio>=.75?'on_target':'steady',notesMatched:matched,notesTotal:notes.length,weakestNote:matched===notes.length?'':noteName(weakest.degree),weakestDirection:matched===notes.length?'none':weakest.result.status==='retry'?'retry':weakest.result.correction==='on_target'?'steady':weakest.result.correction}};
 }

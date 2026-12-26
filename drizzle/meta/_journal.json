@@ -8,6 +8,20 @@
       "when": 1798176236317,
       "tag": "0000_initial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798259750251,
+      "tag": "0001_practice_streak",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798260475317,
+      "tag": "0002_tutor_and_swar_patterns",
+      "breakpoints": true
     }
   ]
 }

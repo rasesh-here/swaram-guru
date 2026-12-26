@@ -1,0 +1,2 @@
+ALTER TABLE "practice_profile" ADD COLUMN "passing_attempts" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "practice_profile" ADD CONSTRAINT "profile_streak_range" CHECK ("practice_profile"."passing_attempts" between 0 and 1);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calibrateSa, assessHeldPitch, assessTapTempo } from '../src/features/guru/core/assessment.ts';
-import { chooseNextExercise } from '../src/features/guru/core/curriculum.ts';
+import { calibrateSa, assessHeldPitch, assessTapTempo, assessPattern, noteFrequency } from '../src/features/guru/core/assessment.ts';
+import { nextPractice, EXERCISES, PATTERN_SLOT_MS } from '../src/features/guru/core/curriculum.ts';
 const windowFor=(freqHz:number,confidence=0.98,step=80)=>({startMs:0,endMs:4000,observations:Array.from({length:Math.ceil(4000/step)},(_,i)=>({timestampMs:i*step,freqHz,confidence}))});
 test('calibrates comfortable measured tonic',()=>{ const r=calibrateSa(windowFor(220)); assert.equal(r.status,'measured'); if(r.status==='measured'){assert.equal(r.saHz,220);assert.equal(r.spreadCents,0)} });
 test('silence and weak confidence must not score',()=>{assert.equal(calibrateSa(windowFor(220,.2)).status,'retry');assert.equal(assessHeldPitch({...windowFor(220),observations:[]},220).status,'retry')});
@@ -13,4 +13,45 @@ test('octave errors are preserved',()=>{const r=assessHeldPitch(windowFor(440),2
 test('invalid input does not produce a score',()=>{assert.equal(assessHeldPitch(windowFor(220),Infinity).status,'retry');assert.equal(assessTapTempo([0,1000,2000,3000,4000,5000],0).status,'retry')});
 test('tap tempo correct and slow/fast',()=>{for(const [step,expected] of [[1000,'on_target'],[1300,'faster'],[750,'slower']] as const){const r=assessTapTempo(Array.from({length:8},(_,i)=>i*step),60);assert.equal(r.status,'measured');if(r.status==='measured')assert.equal(r.correction,expected)}});
 test('tap duplicates and insufficient observations rejected',()=>{assert.equal(assessTapTempo([0,1000],60).status,'retry');assert.equal(assessTapTempo([0,1000,1000,2000,3000,4000],60).status,'retry')});
-test('requires repeated passes and retry on insufficient evidence',()=>{const result=assessHeldPitch(windowFor(220),220);const a={exerciseId:'hold-sa' as const,result};assert.equal(chooseNextExercise([a]).reason,'repeat_for_accuracy');assert.equal(chooseNextExercise([a,a]).exerciseId,'steady-sa');assert.equal(chooseNextExercise([a,a,{exerciseId:'hold-sa',result:{status:'retry',reason:'insufficient_signal'}}]).reason,'repeat_for_signal')});
+test('requires repeated passes and retry on insufficient evidence',()=>{const result=assessHeldPitch(windowFor(220),220);const a={exerciseId:'hold-sa' as const,result};assert.equal(nextPractice('hold-sa',0,a).passingAttempts,1);assert.equal(nextPractice('hold-sa',1,a).exerciseId,'steady-sa');assert.equal(nextPractice('hold-sa',1,{exerciseId:'hold-sa',result:{status:'retry',reason:'insufficient_signal'}}).reason,'repeat_for_signal')});
+
+test('foundation advances only after consecutive passing attempts and resets the count',()=>{
+ const hold=assessHeldPitch(windowFor(220),220);
+ const flat=assessHeldPitch(windowFor(210),220);
+ const first=nextPractice('hold-sa',0,{exerciseId:'hold-sa',result:hold});
+ assert.deepEqual(first,{exerciseId:'hold-sa',reason:'repeat_for_accuracy',passingAttempts:1});
+ assert.equal(nextPractice('hold-sa',first.passingAttempts,{exerciseId:'hold-sa',result:flat}).passingAttempts,0);
+ const second=nextPractice('hold-sa',first.passingAttempts,{exerciseId:'hold-sa',result:hold});
+ assert.deepEqual(second,{exerciseId:'steady-sa',reason:'advance',passingAttempts:0});
+ assert.equal(nextPractice('steady-sa',1,{exerciseId:'hold-sa',result:hold}).passingAttempts,0);
+ const steadier=nextPractice('steady-sa',1,{exerciseId:'steady-sa',result:hold});
+ assert.equal(steadier.exerciseId,'tap-pulse');
+ const rhythm=assessTapTempo(Array.from({length:8},(_,i)=>i*1000),60);
+ assert.equal(nextPractice('tap-pulse',0,{exerciseId:'tap-pulse',result:rhythm}).passingAttempts,1);
+ assert.deepEqual(nextPractice('tap-pulse',1,{exerciseId:'tap-pulse',result:rhythm}),{exerciseId:'sargam',reason:'advance',passingAttempts:0});
+});
+
+function patternFixture(degrees:readonly number[],miss=-1){
+ const slot=PATTERN_SLOT_MS;
+ return {startMs:0,endMs:degrees.length*slot,observations:degrees.flatMap((degree,i)=>Array.from({length:27},(_,j)=>({timestampMs:i*slot+j*73,freqHz:noteFrequency(220,degree+(i===miss?2:0)),confidence:.99})))};
+}
+test('swar patterns measure every note, preserve octave errors and report missed swars',()=>{
+ const degrees=EXERCISES.sargam.notes!;
+ const correct=assessPattern(patternFixture(degrees),220,degrees,PATTERN_SLOT_MS);
+ assert.equal(correct.summary.status,'measured');assert.equal(correct.notes.length,degrees.length);
+ if(correct.summary.status==='measured'){assert.equal(correct.summary.notesMatched,degrees.length);assert.equal(correct.summary.withinTolerance,1)}
+ const wrong=assessPattern(patternFixture(degrees,2),220,degrees,PATTERN_SLOT_MS);
+ assert.equal(wrong.summary.status,'measured');
+ if(wrong.summary.status==='measured'){assert.equal(wrong.summary.notesMatched,degrees.length-1);assert.equal(wrong.summary.weakestNote,'Ga');assert.equal(wrong.summary.weakestDirection,'lower')}
+ const silent=assessPattern({...patternFixture(degrees),observations:[]},220,degrees,PATTERN_SLOT_MS);
+ assert.equal(silent.summary.status,'retry');assert.ok(silent.notes.every(n=>n.result.status==='retry'));
+ assert.equal(assessPattern(patternFixture(degrees),1900,degrees,PATTERN_SLOT_MS).summary.status,'retry');
+});
+test('palta follows the alankar and completes only after two assessed passes',()=>{
+ const s=EXERCISES.sargam.notes!,p=EXERCISES.palta.notes!;
+ const sargam=assessPattern(patternFixture(s),220,s,PATTERN_SLOT_MS).summary;
+ const palta=assessPattern(patternFixture(p),220,p,PATTERN_SLOT_MS).summary;
+ assert.equal(nextPractice('sargam',1,{exerciseId:'sargam',result:sargam}).exerciseId,'palta');
+ assert.equal(nextPractice('palta',0,{exerciseId:'palta',result:palta}).passingAttempts,1);
+ assert.deepEqual(nextPractice('palta',1,{exerciseId:'palta',result:palta}),{exerciseId:'palta',reason:'practice_complete',passingAttempts:0});
+});

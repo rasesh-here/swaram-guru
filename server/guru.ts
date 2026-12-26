@@ -1,10 +1,11 @@
 import {GuruProviderError} from './providers/sarvam.ts';
 import type {GuruExercise,GuruIntent,GuruLanguage,GuruVoiceProvider} from './providers/sarvam.ts';
-const ids=new Set(['hold-sa','steady-sa','tap-pulse']);
+const ids=new Set(['hold-sa','steady-sa','tap-pulse','sargam','palta']);
+const voices=new Set(['female','male']);
 const languages=new Set(['gu-IN','hi-IN','en-IN']);
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
-const evidenceKeys=new Set(['status','reason','coverage','withinTolerance','medianAbsoluteCents','medianSignedCents','estimatedBpm','medianAbsoluteErrorMs','correction','toleranceCents','toleranceMs','intervals','calibrated','saHz','lastExerciseId','lastPracticed','foundationCompleted']);
-export function createGuruHandler(provider:GuruVoiceProvider,options:{maxTurns:number;reserveTurn?:()=>Promise<boolean>;trustedContext?:()=>Promise<{language:string;exercise:string;goal:string;evidence:unknown}>}={maxTurns:20}){
+const evidenceKeys=new Set(['status','reason','coverage','withinTolerance','medianAbsoluteCents','medianSignedCents','estimatedBpm','medianAbsoluteErrorMs','correction','toleranceCents','toleranceMs','intervals','calibrated','saHz','lastExerciseId','lastPracticed','foundationCompleted','passingAttempts','notesMatched','notesTotal','weakestNote','weakestDirection']);
+export function createGuruHandler(provider:GuruVoiceProvider,options:{maxTurns:number;reserveTurn?:()=>Promise<boolean>;trustedContext?:()=>Promise<{language:string;exercise:string;goal:string;tutorVoice?:string;evidence:unknown}>}={maxTurns:20}){
   let consumed=0;
   return async (request:Request):Promise<Response>=>{
     if(request.method!=='POST')return json({error:'method'},405);
@@ -13,7 +14,8 @@ export function createGuruHandler(provider:GuruVoiceProvider,options:{maxTurns:n
     let form:FormData;try{form=await request.formData()}catch{return json({error:'invalid request'},400)}
     const trusted=options.trustedContext?await options.trustedContext():null;
     const language=trusted?trusted.language:form.get('language'),exercise=trusted?trusted.exercise:form.get('exercise'),goal=trusted?trusted.goal:form.get('goal');
-    if(typeof language!=='string'||!languages.has(language)||typeof exercise!=='string'||!ids.has(exercise)||typeof goal!=='string'||goal.length>500)return json({error:'invalid practice context'},400);
+    const voice=trusted?trusted.tutorVoice??'female':form.get('tutorVoice')??'female';
+    if(typeof language!=='string'||!languages.has(language)||typeof exercise!=='string'||!ids.has(exercise)||typeof goal!=='string'||goal.length>500||typeof voice!=='string'||!voices.has(voice))return json({error:'invalid practice context'},400);
     let evidence:Record<string,number|string|boolean|null>={};
     try{
       const raw=trusted?JSON.stringify(trusted.evidence):form.get('evidence'); if(typeof raw!=='string'||raw.length>2048)throw Error();
@@ -36,9 +38,9 @@ export function createGuruHandler(provider:GuruVoiceProvider,options:{maxTurns:n
     if(options.reserveTurn){if(!await options.reserveTurn())return json({error:'daily quota reached'},429);}else consumed++; // count before network, never retry
     try{
       const question=spoken instanceof Blob?(await provider.transcribe({audio:spoken,durationMs:duration,language:language as GuruLanguage})).transcript:(q as string).trim();
-      const answer=await provider.coach({language:language as GuruLanguage,question,intent:intent as GuruIntent,evidence,allowedExercises:[exercise as GuruExercise],confirmedGoal:goal.trim()||undefined});
+      const answer=await provider.coach({language:language as GuruLanguage,question,intent:intent as GuruIntent,evidence,allowedExercises:[exercise as GuruExercise],confirmedGoal:goal.trim()||undefined,tutorVoice:voice as 'female'|'male'});
       try{
-        const audio=await provider.speak(answer.feedback,language as GuruLanguage);
+        const audio=await provider.speak(answer.feedback,language as GuruLanguage,voice as 'female'|'male');
         return json({question,...answer,audio});
       }catch(e){return json({question,...answer,speechError:e instanceof GuruProviderError?e.code:'unavailable'})}
     }catch(e){return json({error:e instanceof GuruProviderError?e.code:'unavailable'},e instanceof GuruProviderError&&e.code==='quota'?402:502)}

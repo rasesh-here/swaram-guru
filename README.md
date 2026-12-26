@@ -17,15 +17,15 @@ external database is offline or not migrated, use pnpm dev:local to use
 embedded PostgreSQL without modifying the external connection setting. Local practice does not
 need a key or hosted database. Sign in to save progress and enable Guru voice.
 
-## Day 1 manual acceptance test
+## Manual acceptance test
 
 With the API and frontend running:
 
 1. Sign up locally with a test account. Choose Gujarati, Hindi or English in practice preferences.
 2. Calibrate Sa by sustaining a comfortable note for four seconds. Confirm an actual frequency and coverage, or an honest retry if the signal is weak.
-3. Select Listen to Guru for a short spoken instruction, then listen to your calibrated Sa or the rhythm example before practising. After a pitch attempt choose Hear correction. Confirm a response grounded in the measurement.
+3. Choose a female or male Tutor voice and preview it, then select Begin guided riyaz. Listen, then practise. After calibration or each completed attempt, Guru automatically gives the next cue or a correction while guided mode is on. Pause guidance to stop automatic turns.
 4. Select Ask aloud, record a short spoken practice question, and choose Stop and ask. Confirm the transcript, response in the selected language, and playable spoken audio. This exercises Saaras, Sarvam 105B and Bulbul in one turn.
-5. Reload and confirm your account progress is retained. Repeat on mobile when possible.
+5. Get one passing attempt, reload, then confirm the one-of-two streak, current exercise and recent practice history are retained. A second pass advances. Complete the pitch, laya, sargam alankar and three-swar palta foundation, or deliberately restart it to reset the streak. The scale drills use two seconds per swar and equal-tempered reference tones; follow the visual cue and inspect the note-by-note result. Repeat on mobile when possible.
 
 The live voice step consumes Sarvam credits and requires your server-side key. No singing audio is uploaded. A failed or incomplete live response is not a successful verification.
 
@@ -77,5 +77,5 @@ Local calibration, real pitch and rhythm metrics, adaptive practice, account
 progress sync, voice questions with Saaras/105B/Bulbul, actual usage quotas,
 responsive light/dark UI and consent-gated optional Google Analytics (GA4).
 The optional hosted PostgreSQL schema and development startup have been verified.
-Live Sarvam calls, public deployment and final hackathon submission are still pending. Last full build day is Dec 29 IST:
+Gujarati and Hindi synthetic spoken questions completed real Bulbul, Saaras, 105B and Bulbul calls on Dec 26. Human microphone and listening-quality review, public deployment and final submission remain pending. Day 2 adds two tested incremental profile/curriculum migrations; see SERVER.md. Last full build day is Dec 29 IST:
 https://www.sarvam.ai/year-end-hackathon/faq.

@@ -11,7 +11,7 @@ are never implicit. Node 24 and pnpm are required. See README.md.
 
 A Neon development database was migrated and verified on December 25, 2026
 using certificate and hostname verification (sslmode=verify-full). The seven
-application tables and Drizzle migration metadata are present. Keep database
+application tables and Drizzle migration metadata are present. Day 2 adds the passing_attempts column in drizzle/0001_practice_streak.sql and tutor voice plus expanded exercise choices in drizzle/0002_tutor_and_swar_patterns.sql. Local PGlite and upgrade tests cover both; Neon has not yet received either migration. Run pnpm dev:local for review, or explicitly apply pnpm db:migrate to the verified development database before pnpm dev. Keep database
 credentials out of the repository. Public deployment remains separate.
 
 ## Proposed zero-cost hosting

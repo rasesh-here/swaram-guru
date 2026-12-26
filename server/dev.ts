@@ -22,7 +22,7 @@ export async function startDevApi(localDatabase=false){
   }
   const provider=process.env.SARVAM_API_KEY?createSarvamProvider({apiKey:process.env.SARVAM_API_KEY}):undefined;
   const authConfig={secret,baseURL:origin,trustedOrigins:origins,allowSignUp:true};
-  const options={provider,origins,perUserTurns:10,globalTurns:30};
+  const options={provider,origins,perUserTurns:16,globalTurns:40};
   let app:ReturnType<typeof createApp>;
   let closeDb:()=>Promise<void>;
   if(url){
@@ -31,14 +31,14 @@ export async function startDevApi(localDatabase=false){
     const tables=["app_user","auth_session","auth_account","auth_verification","practice_profile","practice_attempt","guru_daily_usage"];
     let ready=false;
     try{
-      const result=await pool.query<{ready:boolean}>("select bool_and(to_regclass(name) is not null) as ready from unnest($1::text[]) as name",[tables]);
+      const result=await pool.query<{ready:boolean}>("select bool_and(to_regclass(name) is not null) and exists(select 1 from information_schema.columns where table_schema=current_schema() and table_name='practice_profile' and column_name='passing_attempts') and exists(select 1 from information_schema.columns where table_schema=current_schema() and table_name='practice_profile' and column_name='tutor_voice') as ready from unnest($1::text[]) as name",[tables]);
       ready=result.rows[0]?.ready===true;
     }catch(error){
       await closeDb();
       const code=typeof error==="object"&&error!==null&&"code" in error?String(error.code):"connection failed";
       throw Error("Configured PostgreSQL is unavailable ("+code+"). Check DATABASE_URL or use pnpm dev:local for local testing.");
     }
-    if(!ready){await closeDb();throw Error("Configured PostgreSQL is missing the Guru schema. Verify the target before running pnpm db:migrate, or use pnpm dev:local.")}
+    if(!ready){await closeDb();throw Error("Configured PostgreSQL is missing the current Guru schema. Verify the target before running pnpm db:migrate, or use pnpm dev:local.")}
     const db=pgDrizzle(pool,{schema});
     // Hosted databases must be explicitly migrated, never implicitly on startup.
     app=createApp({...options,auth:createAuth(db,authConfig),repo:createRepository(db)});

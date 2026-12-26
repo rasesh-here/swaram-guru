@@ -41,3 +41,6 @@ washes and a real interactive product preview as inspiration. Keep our own
 practice-first, instrument-studio identity: warm paper, deep green and brass,
 not Sarvam branding, colors, or assets. Defer the landing-page polish until
 the full measured practice and spoken guidance loop works.
+
+## Swar practice and tutor voice
+Use the existing stage tokens for the note lane, with the active swar highlighted and matched, high, low, unsteady or no-signal text in results. The voice preference uses a compact segmented choice and an explicit preview button; avoid automatically playing a preview when switching voices.

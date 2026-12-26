@@ -1,47 +1,24 @@
 # Project status
 
-Updated: 25 December 2026
+Updated: 26 December 2026
 
-Swaram Guru is a standalone, multilingual riyaz companion for learners who
-need guidance between music lessons. It is the Learn a New Skill hackathon
-submission. Development started after kickoff.
+Swaram Guru is a standalone multilingual riyaz companion for learners who need guidance between music lessons. Learn a New Skill track, Sarvam Year-End Hackathon. The fresh repo began after kickoff; existing Swaram Labs remains separate.
 
-Current: local pitch detector, Sa calibration, adaptive foundation exercises,
-tap timing, Sarvam voice adapters and local auth/SQL persistence. Modern
-instrument-first UI, light/dark theme, public info pages, SEO assets and opt-in
-Google Analytics 4 configuration are implemented. Live Sarvam validation and public
-deployment remain pending.
+## Current build
 
-New: one-click guided practice and measured-attempt review use the same
-quota-controlled voice endpoint. The coach distinguishes the previous measured
-exercise from the upcoming one and knows whether Sa has been calibrated.
-Later visual polish will draw on Sarvam editorial design, as noted in DESIGN.md.
+- Local pitch detection, Sa calibration, sustained pitch, tap timing, elementary sargam alankar and three-swar palta. The scale drills use visual note cues and equal-tempered references; detailed per-swar feedback and the direction of each correction are computed locally; Bulbul voices the measured facts without an LLM guessing a swar.
+- Male and female Sarvam tutor voices in Gujarati, Hindi and English, with six short original preview clips. The learner preference persists and changes the actual Bulbul persona.
+- One guided lesson: Guru gives an instruction, learner practises, then Guru automatically reviews the measured attempt while guided mode is enabled.
+- Saved current exercise, goal, language, calibrated Sa, two-pass progression and recent practice history; guest practice works without an account.
+- Saaras transcribes spoken questions, Sarvam 105B coaches from actual measurements and Bulbul speaks short native-script feedback. Singing remains on the device.
+- Portable Hono, Better Auth and PostgreSQL, with local PGlite and verified Neon development connection. Semantic light/dark theme, responsive UI and optional consent-gated GA4.
 
-Developer tooling: Knip scans frontend, API, Worker, scripts and test entries.
-Agentation is lazy-loaded in development only for UI feedback. The obsolete
-unauthenticated local handler and unused exports were removed.
+## Day 2 verification
 
-Local developer experience: pnpm dev starts both services with a database
-readiness check. pnpm dev:local explicitly chooses embedded PostgreSQL. Account forms check
-API connectivity, validate input and include an accessible password reveal.
-The original S-and-tuning-point brand mark is consistent across header, favicon and OG image.
+Real synthetic spoken questions in Gujarati and Hindi were successfully synthesized, transcribed, answered and synthesized again with the three Sarvam APIs. The provider returned an accurate transcript and native-script guidance in both languages. The actual local browser resumed a saved one-pass rhythm lesson, automatically requested spoken feedback after a measured 60.3 BPM attempt, and retained its level and history after reload. The expanded curriculum then advanced the fixture to the alankar. Both the male voice selection and the illuminated note-by-note reference playback were browser-tested. Six live Sarvam previews were generated; synthetic pitch fixtures verify the note scoring. This was a separate synthetic test account, not a real learner result. Human voice quality and actual microphone acceptance still require review.
 
-Hosted development database: Neon connectivity and certificate verification
-were tested; the initial migration was applied with owner approval and all
-seven application tables plus migration bookkeeping were verified. The local
-frontend and API started against Neon. No public hosting is configured yet.
+Migrations 0001 and 0002 add the persisted pass streak, voice preference and expanded exercise IDs. Previously completed three-exercise paths resume at the new sargam lesson; practice records remain intact. Local migration and existing account tests are included. Neon development migration remains pending explicit approval.
 
-Guru-led workflow: guidance comes before practice, reviews attach to the last
-measured exercise, and a learner can ask aloud with one explicit stop-and-send
-action. Local reference Sa and pulse demonstrations plus native Gujarati/Hindi
-practice cues reduce the need to read English. Native Gujarati, Hindi and English voice personas use slower
-instructional delivery. Live listening quality requires learner validation.
+## Next
 
-Day 1 release candidate: the public scaffold is the parent of this snapshot.
-The implementation is ready for local acceptance testing; real provider
-responses and the public release have not yet been verified. Follow README.md.
-
-Next: once the spoken turn works, push the genuine Day 1 release and submit an
-accurate leaderboard update. Refine lesson progression and history, prepare a
-secure hosted demo, and submit the final project by Dec 29 evening IST. Do not
-claim pre-event Swaram Labs work as new.
+Test one complete guided riyaz on mobile or desktop, record the working demo, and push one Day 2 commit after review. Then submit the leaderboard update. Public hosting and final submission remain pending.

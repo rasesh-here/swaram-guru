@@ -27,3 +27,12 @@ test('review rejects missing assessment before spending credits',async()=>{
  assert.equal((await h(req(false,true,'guide'))).status,200);
 });
 test('quota counts upstream attempts and prevents repeated paid calls',async()=>{const h=createGuruHandler(provider,{maxTurns:1});assert.equal((await h(req())).status,200);assert.equal((await h(req())).status,429)});
+
+test('trusted profile chooses the tutor voice and invalid choices spend no credits',async()=>{
+ let selected='';
+ const h=createGuruHandler({...provider,speak:async(_text,_language,voice)=>{selected=voice??'';return {base64:'AQID',mimeType:'audio/mpeg'}}},{maxTurns:1,trustedContext:async()=>({language:'gu-IN',exercise:'palta',goal:'',tutorVoice:'male',evidence:{calibrated:true}})});
+ assert.equal((await h(req())).status,200);assert.equal(selected,'male');
+ const form=new FormData();form.set('language','gu-IN');form.set('exercise','palta');form.set('goal','');form.set('question','Practice');form.set('evidence','{}');form.set('tutorVoice','unlisted');
+ const bad=await createGuruHandler(provider)(new Request('http://localhost/api/guru/turn',{method:'POST',headers:{'x-swaram-guru':'local-v1'},body:form}));
+ assert.equal(bad.status,400);
+});
