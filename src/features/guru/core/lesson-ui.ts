@@ -1,0 +1,45 @@
+import type {Language} from '../hooks/usePracticeProfile';
+const en={
+  findSa:'Find my Sa', hold:'Begin hold', rhythm:'Begin rhythm', swars:'Begin swar practice',
+  hearSa:'Hear your Sa', hearRhythm:'Hear four beats', hearSwars:'Hear the swars',
+  ready:'Get ready', mic:'Requesting mic', listening:'Listening', tap:'Tap pulse',
+  waitPulse:'Wait for the pulse.', waitSing:'Take a comfortable breath. Sing when the countdown ends.',
+  permission:'Allow microphone access in your browser to continue.',
+  afterExample:'Listen first. Practise after the example ends.',
+  calibrated:'Your Sa is ready', readyNext:'Your comfortable reference is set. Listen to it, then try your first hold.',
+  retry:'Try calibration again', cancel:'Cancel', first:'Find your Sa',
+  low:'Sing slightly higher', high:'Sing slightly lower', target:'On target', waiting:'Waiting for pitch',
+  insufficient:'Not enough reliable signal. Try again in a quiet room, close to the microphone.',
+  unstable:'The pitch varied too much. Rest, then hold one comfortable note.',
+  invalid:'This attempt could not be measured. Please try again.',
+};
+type Copy=Record<keyof typeof en,string>;
+const gu:Copy={
+  findSa:'મારો સા શોધો',hold:'સા ગાવાનું શરૂ કરો',rhythm:'તાલ શરૂ કરો',swars:'સ્વર અભ્યાસ શરૂ કરો',
+  hearSa:'તમારો સા સાંભળો',hearRhythm:'ચાર તાલ સાંભળો',hearSwars:'સ્વરો સાંભળો',
+  ready:'તૈયાર થાઓ',mic:'માઇક્રોફોનની પરવાનગી',listening:'સાંભળી રહ્યા છીએ',tap:'તાલ પર ટેપ કરો',
+  waitPulse:'પહેલા તાલની રાહ જુઓ.',waitSing:'આરામથી શ્વાસ લો. ગણતરી પૂરી થાય ત્યારે ગાવાનું શરૂ કરો.',
+  permission:'આગળ વધવા બ્રાઉઝરમાં માઇક્રોફોનની પરવાનગી આપો.',
+  afterExample:'પહેલાં સાંભળો. ઉદાહરણ પૂરું થાય પછી અભ્યાસ કરો.',
+  calibrated:'તમારો સા તૈયાર છે',readyNext:'તમારો અનુકૂળ સા નક્કી થયો છે. પહેલાં સાંભળો, પછી એ જ સ્વર ગાઓ.',
+  retry:'ફરી સા શોધો',cancel:'રદ કરો',first:'તમારો સા શોધો',
+  low:'થોડું ઊંચું ગાઓ',high:'થોડું નીચું ગાઓ',target:'સ્વર બરાબર છે',waiting:'સ્વરની રાહ જુઓ',
+  insufficient:'પૂરતો સ્પષ્ટ અવાજ મળ્યો નથી. શાંત જગ્યાએ માઇક્રોફોનની નજીક ફરી પ્રયાસ કરો.',
+  unstable:'સ્વર બહુ બદલાતો હતો. થોડો આરામ કરીને એક અનુકૂળ સ્વર સ્થિર રાખો.',
+  invalid:'આ પ્રયાસ માપી શકાયો નહીં. ફરી પ્રયાસ કરો.',
+};
+const hi:Copy={
+  findSa:'मेरा सा खोजें',hold:'सा लगाना शुरू करें',rhythm:'ताल शुरू करें',swars:'स्वर अभ्यास शुरू करें',
+  hearSa:'अपना सा सुनें',hearRhythm:'चार ताल सुनें',hearSwars:'स्वर सुनें',
+  ready:'तैयार हो जाएँ',mic:'माइक्रोफ़ोन की अनुमति',listening:'सुन रहे हैं',tap:'ताल पर टैप करें',
+  waitPulse:'पहली ताल का इंतज़ार करें।',waitSing:'सहज साँस लें। गिनती पूरी होने पर गाएँ।',
+  permission:'आगे बढ़ने के लिए ब्राउज़र में माइक्रोफ़ोन की अनुमति दें।',
+  afterExample:'पहले सुनें। उदाहरण पूरा होने पर अभ्यास करें।',
+  calibrated:'आपका सा तैयार है',readyNext:'आपका सहज सा तय हो गया है। पहले सुनें, फिर उसी स्वर को लगाएँ।',
+  retry:'फिर सा खोजें',cancel:'रद्द करें',first:'अपना सा खोजें',
+  low:'थोड़ा ऊँचा गाएँ',high:'थोड़ा नीचे गाएँ',target:'स्वर सही है',waiting:'स्वर का इंतज़ार',
+  insufficient:'पर्याप्त साफ़ आवाज़ नहीं मिली। शांत जगह पर माइक्रोफ़ोन के पास फिर कोशिश करें।',
+  unstable:'स्वर बहुत बदल रहा था। थोड़ा आराम करके एक सहज स्वर स्थिर रखें।',
+  invalid:'यह प्रयास मापा नहीं जा सका। फिर कोशिश करें।',
+};
+export function lessonUi(language:Language){return language==='gu-IN'?gu:language==='hi-IN'?hi:en}

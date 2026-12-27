@@ -1,5 +1,7 @@
 import {Activity} from 'lucide-react';
-type Props={mode:'calibration'|'pitch'|'tap';phase:'idle'|'requesting'|'recording';tapping:boolean;frequency:number|null;target:number|null;cents:number|null;elapsed:number;duration:number;tapCount:number;bpm:number;pulse:boolean};
+import {lessonUi} from './core/lesson-ui';
+import type {Language} from './hooks/usePracticeProfile';
+type Props={mode:'calibration'|'pitch'|'tap';phase:'idle'|'requesting'|'countdown'|'recording';countdown:number;tolerance:number;language:Language;tapping:boolean;frequency:number|null;target:number|null;cents:number|null;elapsed:number;duration:number;tapCount:number;bpm:number;pulse:boolean};
 const circumference=2*Math.PI*84;
 const marks=Array.from({length:48},(_,i)=>{
   const angle=(i/48)*Math.PI*2-Math.PI/2,outer=102,inner=i%4===0?93:98;
@@ -7,10 +9,11 @@ const marks=Array.from({length:48},(_,i)=>{
 });
 export function PracticeInstrument(p:Props){
   const active=p.phase==='recording'||p.tapping;
+  const copy=lessonUi(p.language);
   const ratio=Math.max(0,Math.min(1,p.elapsed/Math.max(p.duration,1)));
-  const value=p.mode==='tap'?(p.tapping?p.tapCount:String(p.bpm)):p.frequency!==null?p.frequency.toFixed(1):p.mode==='calibration'?'Sa':p.target?.toFixed(1)??'Sa';
-  const unit=p.mode==='tap'?(p.tapping?'taps':'BPM'):p.frequency!==null||p.target!==null&&p.mode==='pitch'?'Hz':'Your tonic';
-  const label=p.mode==='tap'?(p.tapping?(p.pulse?'Tap now':'Follow the pulse'):'Pulse target'):p.phase==='recording'?(p.frequency===null?'Listening':'Live pitch'):p.mode==='calibration'?'Calibrate':'Target pitch';
+  const value=p.countdown>0?p.countdown:p.mode==='tap'?(p.tapping?p.tapCount:String(p.bpm)):p.frequency!==null?p.frequency.toFixed(1):p.mode==='calibration'?'Sa':p.target?.toFixed(1)??'Sa';
+  const unit=p.countdown>0?'seconds':p.mode==='tap'?(p.tapping?'taps':'BPM'):p.frequency!==null||p.target!==null&&p.mode==='pitch'?'Hz':'Your tonic';
+  const label=p.countdown>0?copy.ready:p.mode==='tap'?(p.tapping?(p.pulse?'Tap now':'Follow the pulse'):'Pulse target'):p.phase==='recording'?(p.frequency===null?'Listening':'Live pitch'):p.mode==='calibration'?'Calibrate':'Target pitch';
   return <div className="instrument" aria-label={p.mode==='tap'?'Visual rhythm instrument':'Pitch measurement instrument'}>
     <div className="dial">
       <svg viewBox="0 0 220 220" aria-hidden="true" fill="none">
@@ -24,9 +27,9 @@ export function PracticeInstrument(p:Props){
     </div>
     {p.mode==='pitch'&&<div className="stage-meter" aria-label={p.cents===null?'Pitch deviation not measured':p.cents+' cents'}>
       <div className="stage-meter-bar"><div className="stage-meter-center"/>{p.cents!==null&&<div className="stage-meter-pointer" style={{left:(50+Math.max(-50,Math.min(50,p.cents/2)))+'%'}}/>}</div>
-      <div className="stage-meter-labels"><span>Low</span><span>{p.cents===null?'On pitch':(p.cents>0?'+':'')+p.cents+' cents'}</span><span>High</span></div>
+      <div className="stage-meter-labels"><span>Low</span><span>{p.cents===null?copy.waiting:Math.abs(p.cents)<=p.tolerance?copy.target:p.cents<0?copy.low:copy.high}</span><span>High</span></div>
     </div>}
     {p.mode==='calibration'&&<div className="stage-note"><Activity size={13} aria-hidden="true"/> {active?'Measuring locally':'Microphone only when you start'}</div>}
-    {p.mode==='tap'&&<div className="stage-note">{p.tapping?'Tap the button as the ring lights':'Silent visual pulse, no audio'}</div>}
+    {p.mode==='tap'&&<div className="stage-note">{p.countdown>0?'Wait for the first pulse':p.tapping?'Tap the button as the ring lights':'Silent visual pulse, no audio'}</div>}
   </div>;
 }

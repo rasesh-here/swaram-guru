@@ -1,7 +1,7 @@
 # Deployment server
 
 ## Current verified configuration
-Local development only. pnpm dev starts both services and closes them together. Vite binds 127.0.0.1:5180 and proxies /api to Hono
+Local development remains the only running environment. pnpm dev starts both services and closes them together. Vite binds 127.0.0.1:5180 and proxies /api to Hono
 127.0.0.1:8787. Without DATABASE_URL, the API uses an ignored embedded PGlite
 database and applies committed SQL migrations locally. No Docker needed.
 With DATABASE_URL it uses ordinary node-postgres and Drizzle. Startup checks
@@ -18,8 +18,7 @@ credentials out of the repository. Public deployment remains separate.
 - Cloudflare Workers with built dist assets for same-origin frontend and API,
   or Cloudflare Pages behind an equivalent same-origin routing arrangement.
 - Neon free PostgreSQL, connected through Hyperdrive when using Workers.
-- Better Auth uses the app-owned database. Worker adapter defaults to no
-  public signup until verified onboarding is configured.
+- Better Auth uses the app-owned database. Production defaults to no public signup. Only explicitly enable ALLOW_PUBLIC_SIGN_UP=true for approved and monitored demo onboarding; the global Sarvam cap remains in force.
 - Resend can be added later behind an email adapter. No email service installed.
 - Google Analytics 4 is optional, consent-gated and disabled in Vite development.
 
@@ -51,3 +50,20 @@ only after verifying the target database and obtaining approval.
 - Serve generated privacy, terms, thanks, and custom 404 routes.
 - Test mobile and desktop entry points; validate sign-in and account isolation.
 - Publish only the fresh repo after explicit approval; never push old history.
+
+## Portable Node deployment (prepared locally, not deployed)
+
+Build with the real HTTPS PUBLIC_SITE_URL and use pnpm start from the repo root.
+Set DATABASE_URL, BETTER_AUTH_SECRET and APP_ORIGIN (exact HTTPS origin without
+a trailing slash), SARVAM_API_KEY, and optional PORT (default 8787).
+HOST defaults to 127.0.0.1 for a trusted reverse proxy; use 0.0.0.0 only when
+the hosting platform provides the TLS proxy. Apply verified SQL migrations
+explicitly before startup. No migration runs automatically. The server serves
+static assets, privacy/terms pages, real HTTP 404 and the API on one origin.
+Set ALLOW_PUBLIC_SIGN_UP=true only after explicitly approving the demo's
+onboarding and abuse controls. Keep the global 30 turns/day and per-user 10
+turns/day limit unless intentionally changing the credit budget. Guest practice
+works with signup disabled; actual Sarvam guidance needs an account.
+
+The static/API routing has a local test. No live host, DNS, hosted DB upgrade,
+or production TLS/auth/load verification has occurred.

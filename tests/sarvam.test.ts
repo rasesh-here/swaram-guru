@@ -15,7 +15,7 @@ test('Saaras REST contract: real multipart and actual audio MIME',async()=>{
 test('105B REST contract: schema-bounded single allowed lesson',async()=>{
  const provider=createSarvamProvider({apiKey:'mock-key',fetcher:async(url,init)=>{
   assert.equal(url,'https://api.sarvam.ai/v2/chat/completions');assert.equal(new Headers(init!.headers).get('authorization'),'Bearer mock-key');
-  const body=JSON.parse(init!.body as string);assert.equal(body.model,'sarvam-105b');assert.deepEqual(body.response_format.json_schema.schema.properties.nextExerciseId.enum,['hold-sa']);assert.equal(body.reasoning_effort,'none');const context=JSON.parse(body.messages[1].content);assert.equal(context.intent,'question');assert.equal(context.currentExercise.durationSeconds,4);assert.equal(context.currentExercise.name,'સા પકડી રાખવો');assert.ok(!('allowedExercises' in context));
+  const body=JSON.parse(init!.body as string);assert.equal(body.model,'sarvam-105b');assert.deepEqual(body.response_format.json_schema.schema.properties.nextExerciseId.enum,['hold-sa']);assert.equal(body.reasoning_effort,'none');assert.ok(body.messages[0].content.includes('visible three-second count-in'));const context=JSON.parse(body.messages[1].content);assert.equal(context.intent,'question');assert.equal(context.currentExercise.durationSeconds,4);assert.equal(context.currentExercise.name,'સા પકડી રાખવો');assert.ok(!('allowedExercises' in context));
   return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({feedback:'Retry gently',nextExerciseId:'hold-sa'})}}]});
  }});
  assert.deepEqual(await provider.coach(lesson),{feedback:'Retry gently',nextExerciseId:'hold-sa'});
@@ -76,4 +76,16 @@ test('pattern feedback uses measured note and direction, never an LLM guess',asy
  assert.ok(answer.feedback.includes('ગા સ્વર થોડો ઊંચો હતો'));
  assert.ok(answer.feedback.includes('નીચો લેવાનો'));
  assert.equal(calls,0);
+});
+
+
+test('the first guide refers to finding Sa rather than an already calibrated hold',async()=>{
+ const provider=createSarvamProvider({apiKey:'mock-key',fetcher:async(_url,init)=>{
+  const body=JSON.parse(init!.body as string),context=JSON.parse(body.messages[1].content);
+  assert.equal(context.currentExercise.name,'Find your Sa');
+  assert.equal(context.currentExercise.durationSeconds,4);
+  assert.equal(context.evidence.calibrated,false);
+  return Response.json({choices:[{message:{content:JSON.stringify({feedback:'Wait for the countdown, then hold a comfortable note.',nextExerciseId:'hold-sa'})}}]});
+ }});
+ await provider.coach({...lesson,language:'en-IN',intent:'guide',evidence:{calibrated:false}});
 });

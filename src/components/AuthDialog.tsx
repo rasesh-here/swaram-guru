@@ -9,14 +9,16 @@ type Connection='checking'|'ready'|'offline';
 const unavailable='Account service is temporarily unavailable. Guest practice is still available.';
 export function AuthDialog({open,onDone}:{open:boolean;onDone:()=>void}){
  const [signup,setSignup]=useState(false),[email,setEmail]=useState(''),[name,setName]=useState(''),[password,setPassword]=useState('');
- const [visible,setVisible]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false),[connection,setConnection]=useState<Connection>('checking'),[retry,setRetry]=useState(0);
+ const [visible,setVisible]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false),[connection,setConnection]=useState<Connection>('checking'),[retry,setRetry]=useState(0),[signUpEnabled,setSignUpEnabled]=useState(false);
  useEffect(()=>{
   if(!open){setPassword('');setVisible(false);setError('');setSignup(false);return}
   const controller=new AbortController();
   setConnection('checking');
   void fetch('/api/status',{signal:controller.signal}).then(async res=>{
-   if(!res.ok||!(await res.json()).authConfigured)throw Error('unavailable');
-   if(!controller.signal.aborted)setConnection('ready');
+   if(!res.ok)throw Error('unavailable');
+   const data=await res.json();
+   if(!data.authConfigured)throw Error('unavailable');
+   if(!controller.signal.aborted){setSignUpEnabled(data.signUpEnabled===true);if(data.signUpEnabled!==true)setSignup(false);setConnection('ready')}
   }).catch(()=>{if(!controller.signal.aborted)setConnection('offline')});
   return()=>controller.abort();
  },[open,retry]);
@@ -58,7 +60,7 @@ export function AuthDialog({open,onDone}:{open:boolean;onDone:()=>void}){
     {signup&&<p id="password-hint" className="small-note mt-1">At least 10 characters.</p>}
     {error&&connection!=='offline'&&<p className="alert-text" role="alert">{error}</p>}
     <Button type="submit" className="w-full mt-5" disabled={busy||connection!=='ready'}>{busy?'Please wait':connection==='checking'?'Checking connection':signup?'Create account':'Sign in'}</Button>
-    <Button variant="ghost" className="w-full mt-2" disabled={busy} onClick={()=>{setSignup(s=>!s);setError('');setVisible(false)}}>{signup?'Already registered? Sign in':'New here? Create account'}</Button>
+    {signUpEnabled?<Button variant="ghost" className="w-full mt-2" disabled={busy||connection!=='ready'} onClick={()=>{setSignup(s=>!s);setError('');setVisible(false)}}>{signup?'Already registered? Sign in':'New here? Create account'}</Button>:connection==='ready'&&<p className="small-note mt-3">New accounts are not open right now. You can still practise as a guest.</p>}
    </form>
   </Dialog.Content>
  </Dialog.Portal>;

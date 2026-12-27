@@ -22,7 +22,7 @@ export async function startDevApi(localDatabase=false){
   }
   const provider=process.env.SARVAM_API_KEY?createSarvamProvider({apiKey:process.env.SARVAM_API_KEY}):undefined;
   const authConfig={secret,baseURL:origin,trustedOrigins:origins,allowSignUp:true};
-  const options={provider,origins,perUserTurns:16,globalTurns:40};
+  const options={provider,origins,perUserTurns:16,globalTurns:40,signUpEnabled:true};
   let app:ReturnType<typeof createApp>;
   let closeDb:()=>Promise<void>;
   if(url){

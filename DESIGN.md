@@ -44,3 +44,9 @@ the full measured practice and spoken guidance loop works.
 
 ## Swar practice and tutor voice
 Use the existing stage tokens for the note lane, with the active swar highlighted and matched, high, low, unsteady or no-signal text in results. The voice preference uses a compact segmented choice and an explicit preview button; avoid automatically playing a preview when switching voices.
+
+First-lesson interaction: keep language access visible in the Guru panel.
+Offer a clear direct guest action and separate account guidance. Localize the
+main practice actions and correction text, lead with the example before asking
+the learner to sing or tap, and provide a visible three-second preparation interval.
+Avoid showing a positive pitch state when there is no reliable signal.

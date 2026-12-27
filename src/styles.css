@@ -125,6 +125,8 @@
 .guru-avatar { flex:none; width:48px; height:48px; }
 .guru-heading h2 { font-size:21px; font-weight:750; line-height:1.2; letter-spacing:-.04em; margin-top:3px; }
 .guru-language { color:var(--quiet); font-size:13px; white-space:nowrap; }
+.guru-language select { color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:8px; min-height:36px; max-width:112px; }
+.guru-language select:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
 .guru-opening { font-family:var(--font-sans); font-size:15px; line-height:1.7; margin-top:16px; color:var(--ink); }
 .voice-choice { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; }
 .voice-options { display:flex; padding:3px; border:1px solid var(--line); border-radius:8px; background:var(--surface-muted); }

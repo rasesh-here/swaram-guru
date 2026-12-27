@@ -7,6 +7,11 @@ Deadline Dec 30 00:00 IST, so Dec 29 is the last full build day.
 The goal is an ongoing, language-accessible practice companion based on
 measured pitch and rhythm, not a generic chatbot or music generator.
 
+Keep hackathon roadmaps and the Feature 0 specification outside this repo.
+On the development computer, read the sibling sarwam Hackathon folder first.
+Use its current execution plan and Feature 0 acceptance criteria to prioritize
+implementation; do not copy the roadmap into the repository.
+
 Read PROJECT.md for current status, DESIGN.md for the UI system, README.md for
 commands, SERVER.md for deployment. Update PROJECT.md after each meaningful
 milestone. Keep this file current as architecture or constraints change.
@@ -56,3 +61,7 @@ milestone. Keep this file current as architecture or constraints change.
   remain separate and untouched; the exploratory local branch is preserved.
 
 - Swaram's male/female tutor choice selects a real Bulbul persona for each supported language. The six preview clips contain only original spoken practice greetings. The visual sargam and palta drills use equal-tempered isolated reference notes; local, measured swar errors determine the correction direction, not an LLM guess. Never claim raga-specific tuning or mastery.
+
+Obtain approval before publishing daily work or deploying. The preparation
+count-in and live pitch labels must never claim measured results before capture;
+test cancellation, the complete attempt and guest/auth entry points.

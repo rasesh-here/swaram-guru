@@ -6,7 +6,7 @@ import {attemptInput,profileInput} from './db/repository.ts';
 import type {GuruRepository} from './db/repository.ts';
 
 type AuthLike={handler:(request:Request)=>Promise<Response>;api:{getSession:(input:{headers:Headers})=>Promise<{user:{id:string}}|null>}};
-export type AppConfig={auth:AuthLike;repo:GuruRepository;provider?:GuruVoiceProvider;origins:string[];perUserTurns:number;globalTurns:number};
+export type AppConfig={auth:AuthLike;repo:GuruRepository;provider?:GuruVoiceProvider;origins:string[];perUserTurns:number;globalTurns:number;signUpEnabled?:boolean};
 export function createApp(config:AppConfig){
   const app=new Hono();
   app.use('/api/*',async(c,next)=>{
@@ -16,7 +16,7 @@ export function createApp(config:AppConfig){
     c.header('Cache-Control','no-store');
   });
   app.use('/api/*',bodyLimit({maxSize:2_100_000,onError:c=>c.json({error:'body too large'},413)}));
-  app.get('/api/status',c=>c.json({authConfigured:true,sarvamConfigured:!!config.provider}));
+  app.get('/api/status',c=>c.json({authConfigured:true,sarvamConfigured:!!config.provider,signUpEnabled:config.signUpEnabled??false}));
   app.all('/api/auth/*',c=>config.auth.handler(c.req.raw));
   const session=(headers:Headers)=>config.auth.api.getSession({headers});
   app.get('/api/guru/profile',async c=>{

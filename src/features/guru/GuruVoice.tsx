@@ -8,9 +8,9 @@ import {lessonOpening} from './core/lesson-copy';
 type Intent='guide'|'review'|'question';
 type Clip={audio:Blob;durationMs:number};
 export type GuruVoiceHandle={review:()=>void};
-type Props={ref?:Ref<GuruVoiceHandle>;guided:boolean;onGuidedChange:(enabled:boolean)=>void;autoTurn:{id:number;intent:'guide'|'review'}|null;completed:boolean;hadPractice:boolean;passingAttempts:number;onPractice:()=>void;language:'gu-IN'|'hi-IN'|'en-IN';tutorVoice:TutorVoice;onVoiceChange:(voice:TutorVoice)=>void;exercise:ExerciseId;goal:string;evidence:unknown;disabled:boolean;authorized:boolean;authenticated:boolean;beforeAsk:()=>Promise<void>;onBusyChange:(x:boolean)=>void;onSignIn:()=>void};
+type Props={ref?:Ref<GuruVoiceHandle>;guided:boolean;onGuidedChange:(enabled:boolean)=>void;autoTurn:{id:number;intent:'guide'|'review'}|null;completed:boolean;hadPractice:boolean;passingAttempts:number;onPractice:()=>void;language:'gu-IN'|'hi-IN'|'en-IN';onLanguageChange:(language:'gu-IN'|'hi-IN'|'en-IN')=>void;practiceLabel:string;tutorVoice:TutorVoice;onVoiceChange:(voice:TutorVoice)=>void;exercise:ExerciseId;goal:string;evidence:unknown;disabled:boolean;authorized:boolean;authenticated:boolean;beforeAsk:()=>Promise<void>;onBusyChange:(x:boolean)=>void;onSignIn:()=>void};
 type Answer={intent:Intent;question:string;feedback:string;audio?:{base64:string;mimeType:string};speechError?:string};
-export function GuruVoice({ref,guided,onGuidedChange,autoTurn,completed,hadPractice,passingAttempts,onPractice,language,tutorVoice,onVoiceChange,exercise,goal,evidence,disabled,authorized,authenticated,beforeAsk,onBusyChange,onSignIn}:Props){
+export function GuruVoice({ref,guided,onGuidedChange,autoTurn,completed,hadPractice,passingAttempts,onPractice,language,onLanguageChange,practiceLabel,tutorVoice,onVoiceChange,exercise,goal,evidence,disabled,authorized,authenticated,beforeAsk,onBusyChange,onSignIn}:Props){
   const [question,setQuestion]=useState(''),[clip,setClip]=useState<Clip|null>(null),[recording,setRecording]=useState(false),[loading,setLoading]=useState(false),[answer,setAnswer]=useState<Answer|null>(null),[error,setError]=useState('');
   const [askingPermission,setAskingPermission]=useState(false),[typing,setTyping]=useState(false),[playing,setPlaying]=useState(false);
   const recorder=useRef<MediaRecorder|null>(null),stream=useRef<MediaStream|null>(null),timer=useRef<number|null>(null),mounted=useRef(true),request=useRef<AbortController|null>(null);
@@ -82,17 +82,17 @@ export function GuruVoice({ref,guided,onGuidedChange,autoTurn,completed,hadPract
   }
 
   useImperativeHandle(ref,()=>({review:()=>{if(draft){setError('Send or discard your question before requesting a correction.');return}if(!busy&&evidence!=null)void ask('review')}}));
-  const languageLabel=language==='gu-IN'?'ગુજરાતી':language==='hi-IN'?'हिन्दी':'English';
   const originalOpening=language==='gu-IN'?'આજે આપણે આરામથી રિયાઝ કરીશું. પહેલાં સાંભળો, પછી જાતે પ્રયત્ન કરો.':language==='hi-IN'?'आज आराम से रियाज़ करेंगे। पहले सुनिए, फिर स्वयं अभ्यास कीजिए।':'Take your time today. Listen, practise, then get one helpful correction.';
   const opening=lessonOpening(language,completed,hadPractice,passingAttempts,originalOpening);
   return <article className="voice-panel guru-guidance" id="guru">
-    <div className="guru-heading"><div className="guru-avatar"><img src="/favicon.svg" alt="" width="48" height="48"/></div><div className="flex-1 min-w-0"><p className="small-note">Your AI practice companion</p><h2>Guru's guidance</h2></div><span className="guru-language">{languageLabel}</span></div>
+    <div className="guru-heading"><div className="guru-avatar"><img src="/favicon.svg" alt="" width="48" height="48"/></div><div className="flex-1 min-w-0"><p className="small-note">Your AI practice companion</p><h2>Guru's guidance</h2></div><label className="guru-language"><span className="sr-only">Guru language</span><select id="guru-language" aria-label="Guru language" value={language} disabled={disabled||recording||loading||playing||askingPermission||previewing} onChange={e=>onLanguageChange(e.target.value as Props['language'])}><option value="gu-IN">ગુજરાતી</option><option value="hi-IN">हिन्दी</option><option value="en-IN">English</option></select></label></div>
     <p className="guru-opening" lang={language}>{opening}</p>
     <div className="voice-choice" role="group" aria-label="Tutor voice"><span className="small-note">Tutor voice</span><div className="voice-options">{(['female','male'] as const).map(voice=><button type="button" key={voice} disabled={disabled||recording||loading||playing||askingPermission||previewing} aria-pressed={tutorVoice===voice} onClick={()=>onVoiceChange(voice)}>{voice==='female'?'Female':'Male'}</button>)}</div><Button variant="ghost" disabled={disabled||recording||loading||playing||askingPermission} onClick={()=>{if(previewing){previewRef.current?.pause();return}setPreviewError('');void previewRef.current?.play().catch(()=>setPreviewError('Voice preview unavailable. Try again.'))}}><Volume2 size={15}/>{previewing?'Stop preview':'Preview voice'}</Button><audio ref={previewRef} preload="none" src={'/voices/'+language+'-'+tutorVoice+'.mp3'} onPlay={()=>setPreviewing(true)} onPause={()=>setPreviewing(false)} onEnded={()=>setPreviewing(false)} onError={()=>{setPreviewing(false);setPreviewError('Voice preview unavailable. Try again.')}}/></div>
     {previewError&&<p className="alert-text" role="alert">{previewError}</p>}
     {!authorized?<div className="guru-actions">
-      <Button disabled={previewing} onClick={authenticated?()=>window.location.reload():onSignIn}>{authenticated?'Reconnect to Guru':'Meet your Guru'} <ArrowRight size={16}/></Button>
-      <span className="small-note">{authenticated?'Practice locally while account sync reconnects.':'Sign in for voice-led practice, or continue below without an account.'}</span>
+      {!completed&&<Button disabled={disabled||previewing} onClick={onPractice}>{practiceLabel}<ArrowRight size={16}/></Button>}
+      <Button variant="outline" disabled={disabled||previewing} onClick={authenticated?()=>window.location.reload():onSignIn}>{authenticated?'Reconnect to Guru':'Sign in for voice guidance'}</Button>
+      <span className="small-note">{authenticated?'Practice locally while account sync reconnects.':'Try without an account. Guest progress stays on this device; sign in for personalized voice guidance and account history.'}</span>
     </div>:<>
       <div className="guru-actions">
         <Button disabled={busy||draft||completed} onClick={()=>{onGuidedChange(true);void ask('guide')}}><Volume2 size={18}/>{loading?'Guru is preparing guidance':guided?'Listen to Guru':hadPractice?'Resume guided riyaz':'Begin guided riyaz'}</Button>
@@ -115,7 +115,7 @@ export function GuruVoice({ref,guided,onGuidedChange,autoTurn,completed,hadPract
         <p className="answer" lang={language}>{answer.feedback}</p>
         {answer.audio&&<audio ref={audioRef} controls className="mt-3 w-full" aria-label="Listen to Guru response" onPlay={()=>{if(disabled)audioRef.current?.pause();else setPlaying(true)}} onPause={()=>setPlaying(false)} onEnded={()=>setPlaying(false)} onError={()=>setPlaying(false)} src={'data:'+answer.audio.mimeType+';base64,'+answer.audio.base64}/>}
         {answer.speechError&&<p className="small-note mt-2">Voice playback unavailable. You can still read the response.</p>}
-        {completed?<a className="btn btn-primary mt-4" href="/thanks">Finish for today <ArrowRight size={16}/></a>:<Button className="mt-4" disabled={disabled||recording||loading||askingPermission} onClick={()=>{audioRef.current?.pause();setPlaying(false);onPractice()}}>{exercise==='sargam'||exercise==='palta'?'Hear the swars':answer.intent==='review'?"Continue practice":"Let's practise"} <ArrowRight size={16}/></Button>}
+        {completed?<a className="btn btn-primary mt-4" href="/thanks">Finish for today <ArrowRight size={16}/></a>:<Button className="mt-4" disabled={disabled||recording||loading||askingPermission} onClick={()=>{audioRef.current?.pause();setPlaying(false);onPractice()}}>{practiceLabel} <ArrowRight size={16}/></Button>}
       </div>}
     </>}
   </article>;

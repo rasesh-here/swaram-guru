@@ -29,7 +29,8 @@ test('real Better Auth account flow and protected Hono routes with embedded Post
   try{
     await migrate(db,{migrationsFolder:'./drizzle'});
     const auth=createAuth(db,{secret:'local-integration-test-only-1234567890abcdef',baseURL:origin,trustedOrigins:[origin],allowSignUp:true});
-    const app=createApp({auth,repo:createRepository(db),origins:[origin],perUserTurns:2,globalTurns:4});
+    const app=createApp({auth,repo:createRepository(db),origins:[origin],perUserTurns:2,globalTurns:4,signUpEnabled:true});
+    assert.equal((await (await app.request(origin+"/api/status")).json()).signUpEnabled,true);
     const unauth=await app.request(origin+'/api/guru/profile');assert.equal(unauth.status,401);
     const signup=await app.request(origin+'/api/auth/sign-up/email',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({name:'Fixture User',email:'fixture@example.test',password:'fixture-only-password-123'})});
     assert.equal(signup.status,200,await signup.clone().text());
@@ -50,6 +51,14 @@ test('real Better Auth account flow and protected Hono routes with embedded Post
     const login=await authPost('sign-in/email',credentials);assert.equal(login.status,200);
     const newCookies=login.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');assert.ok(newCookies);
     assert.equal((await app.request(origin+'/api/guru/profile',{headers:{cookie:newCookies}})).status,200);
+    const closedAuth=createAuth(db,{secret:'local-integration-test-only-1234567890abcdef',baseURL:origin,trustedOrigins:[origin],allowSignUp:false});
+    const closedApp=createApp({auth:closedAuth,repo:createRepository(db),origins:[origin],perUserTurns:2,globalTurns:4,signUpEnabled:false});
+    assert.equal((await (await closedApp.request(origin+'/api/status')).json()).signUpEnabled,false);
+    const closedSignup=await closedApp.request(origin+'/api/auth/sign-up/email',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({name:'Blocked',email:'blocked@example.test',password:'fixture-only-password-123'})});
+    assert.ok(closedSignup.status>=400);
+    const existingLogin=await closedApp.request(origin+'/api/auth/sign-in/email',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(credentials)});
+    assert.equal(existingLogin.status,200);
+
   }finally{await client.close()}
 });
 
