@@ -1,8 +1,8 @@
 # Project status
 
-Updated: 27 December 2026
+Updated: 28 December 2026
 
-Swaram Guru is a standalone multilingual riyaz companion for learners who need guidance between music lessons. Learn a New Skill track, Sarvam Year-End Hackathon. The fresh repo began after kickoff; existing Swaram Labs remains separate.
+This fresh hackathon repository presents Swaram Labs as a music workspace, with Swaram Guru as its multilingual riyaz companion for learners who need guidance between lessons. Learn a New Skill track. Existing Swaram Labs remains separate and untouched.
 
 ## Current build
 
@@ -29,6 +29,14 @@ Migrations 0001 and 0002 add the persisted pass streak, voice preference and exp
 
 Day 2 was published as ed8a08e and its real Gujarati tutor demo was accepted in Checkpoint 2. The leaderboard showed Building with 126 points on the morning of Dec 27. Day 3's local verification passed before publication.
 
-## Next
+## Day 4
 
-Review real singing and voice quality, then run a first-time learner test with consented recording. Review the local production adapter and approve hosting and Neon migrations before deployment. Final submission remains pending.
+- Parent Swaram Labs home, mobile navigation and separate Guru, library and studio routes. Rebuilt repertoire (songs, collections, ordered event setlists and notes) as owner-scoped PostgreSQL, with fictional sample library for guests and one editable seed per account. No original Labs production data, credentials or history was accessed or copied. Parent workspace features are inspired by existing pre-hackathon Labs; the new Guru learning flow is the hackathon contribution.
+- New studio instruments: local Pitch Lens, synthesized tanpura reference, metronome/tap timing and interactive three-octave reference piano. Sound scheduling, explicit microphone and master stop tested with a synthetic tone.
+- Learners explicitly confirm a typed or Saaras-dictated goal, or bring their own saved note into an account-scoped, editable Guru draft. No automatic save or external upload of a draft. Sarvam 105B selects among curriculum-approved steps; a two-pass evidence check is required before it can choose a preceding measured exercise for reinforcement. Bulbul speaks validated native instructions for a selected multi-choice lesson. Saved plan reason, target-bound attempt comparison, and re-entry recap persist.
+- New migrations 0003 and 0004 were generated and verified against local embedded PostgreSQL. Fourteen app tables include seven owner-scoped Labs tables. No hosted migration or deployment.
+- Verified: all 54 tests, type check, Knip and optimized production build; desktop metadata and mobile route accessibility without overflow. All four repertoire sections tested with CRUD, setlist ordering, persisted reload, linked notes and isolated fresh accounts. Note-to-goal draft rejected a mismatched account and persisted only after explicit confirmation.
+- Actual Sarvam verification: original Gujarati test speech was transcribed by Saaras; 105B selected an eligible steady-Sa exercise; Bulbul produced Gujarati spoken instructions. The first real response used the wrong duration (four seconds vs six); deterministic selected-exercise instructions fixed the mismatch and a subsequent real turn correctly voiced six seconds. Synthetic 220 Hz capture measured a valid result and comparison ignored a prior attempt recorded against another reference. This is engineering evidence, not a human learner outcome.
+- Production local smoke test: static routes and metadata, true HTTP/API 404, signed-out mobile guest paths, public signup disabled and account-gated voice. The production bundles load individual feature chunks on demand. Public live hosting and final submission are not yet verified.
+
+Browser recording initially encountered a Saaras rejected WebM fixture. On-device conversion to mono 16 kHz PCM WAV resolved the real browser dictation test, preserving explicit confirmation. A local 90-second technical demonstration shows the actual app and synthetic inputs labeled as such. Vercel Node function adapter and origin/rewrite tests are ready. The hosted demo remains unverified. Advanced public sharing, PDF export and billing/admin from earlier Labs are not part of this prototype.

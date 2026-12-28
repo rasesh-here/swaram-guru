@@ -22,6 +22,20 @@
       "when": 1798260475317,
       "tag": "0002_tutor_and_swar_patterns",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798452472938,
+      "tag": "0003_adaptive_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798452574261,
+      "tag": "0004_labs_workspace",
+      "breakpoints": true
     }
   ]
 }

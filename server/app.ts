@@ -1,12 +1,14 @@
 import {Hono} from 'hono';
 import {bodyLimit} from 'hono/body-limit';
 import {createGuruHandler} from './guru.ts';
+import {createLabsRoutes} from './labs/routes.ts';
+import type {LabsRepository} from './labs/repository.ts';
 import type {GuruVoiceProvider} from './providers/sarvam.ts';
 import {attemptInput,profileInput} from './db/repository.ts';
 import type {GuruRepository} from './db/repository.ts';
 
 type AuthLike={handler:(request:Request)=>Promise<Response>;api:{getSession:(input:{headers:Headers})=>Promise<{user:{id:string}}|null>}};
-export type AppConfig={auth:AuthLike;repo:GuruRepository;provider?:GuruVoiceProvider;origins:string[];perUserTurns:number;globalTurns:number;signUpEnabled?:boolean};
+export type AppConfig={auth:AuthLike;repo:GuruRepository;labsRepo?:LabsRepository;provider?:GuruVoiceProvider;origins:string[];perUserTurns:number;globalTurns:number;signUpEnabled?:boolean};
 export function createApp(config:AppConfig){
   const app=new Hono();
   app.use('/api/*',async(c,next)=>{
@@ -19,6 +21,7 @@ export function createApp(config:AppConfig){
   app.get('/api/status',c=>c.json({authConfigured:true,sarvamConfigured:!!config.provider,signUpEnabled:config.signUpEnabled??false}));
   app.all('/api/auth/*',c=>config.auth.handler(c.req.raw));
   const session=(headers:Headers)=>config.auth.api.getSession({headers});
+  if(config.labsRepo)app.route('/api/labs',createLabsRoutes(config.labsRepo,session));
   app.get('/api/guru/profile',async c=>{
     const auth=await session(c.req.raw.headers);if(!auth)return c.json({error:'sign in required'},401);
     return c.json(await config.repo.getProfile(auth.user.id));
@@ -48,8 +51,9 @@ export function createApp(config:AppConfig){
       reserveTurn:()=>config.repo.reserveTurn(id,config.perUserTurns,config.globalTurns),
       trustedContext:async()=>{
         const p=await config.repo.getProfile(id),history=await config.repo.history(id),last=history[0];
+        const priorPassPair=history.length>=2&&history.slice(0,2).every(item=>item.exerciseId===last.exerciseId&&item.status==='measured'&&typeof (item.evidence as Record<string,unknown>).withinTolerance==='number'&&Number((item.evidence as Record<string,unknown>).withinTolerance)>=.75&&(last.exerciseId==='tap-pulse'||item.targetSaHz!==null&&item.targetSaHz===p.saHz));
         return {language:p.language,exercise:p.exercise,goal:p.goal,tutorVoice:p.tutorVoice,evidence:{
-          calibrated:p.saHz!==null,saHz:p.saHz,foundationCompleted:p.completed,lastPracticed:p.lastPracticed,passingAttempts:p.passingAttempts,
+          calibrated:p.saHz!==null,saHz:p.saHz,foundationCompleted:p.completed,lastPracticed:p.lastPracticed,passingAttempts:p.passingAttempts,priorPassPair,
           ...(p.saHz!==null&&p.lastPracticed!==null&&last?{...(last.evidence as Record<string,unknown>),lastExerciseId:last.exerciseId}:{})
         }};
       }

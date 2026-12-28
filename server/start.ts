@@ -4,6 +4,7 @@ import pg from 'pg';
 import {createApp} from './app.ts';
 import {createAuth} from './auth.ts';
 import {createRepository} from './db/repository.ts';
+import {createLabsRepository} from './labs/repository.ts';
 import {schema} from './db/schema.ts';
 import {createSarvamProvider} from './providers/sarvam.ts';
 import {createSiteApp} from './site.ts';
@@ -21,10 +22,14 @@ const allowSignUp=process.env.ALLOW_PUBLIC_SIGN_UP==='true';
 const pool=new pg.Pool({connectionString:databaseUrl,max:5,connectionTimeoutMillis:5000,statement_timeout:5000});
 try{
   // Read-only readiness check; migrations are always explicit.
-  await pool.query('select passing_attempts,tutor_voice from practice_profile limit 0');
+  await pool.query('select passing_attempts,tutor_voice,plan_reason from practice_profile limit 0');
+  await pool.query('select target_sa_hz from practice_attempt limit 0');
+  const tables=['labs_workspace','labs_song','labs_collection','labs_collection_song','labs_event','labs_event_song','labs_note'];
+  const ready=await pool.query<{ready:boolean}>('select bool_and(to_regclass(name) is not null) as ready from unnest(::text[]) as name',[tables]);
+  if(ready.rows[0]?.ready!==true)throw Error('Labs schema is not migrated');
   await pool.query('select 1 from guru_daily_usage limit 0');
   const db=drizzle(pool,{schema});
-  const api=createApp({auth:createAuth(db,{baseURL:appOrigin,secret,trustedOrigins:[appOrigin],allowSignUp}),repo:createRepository(db),provider:key?createSarvamProvider({apiKey:key}):undefined,origins:[appOrigin],perUserTurns:10,globalTurns:30,signUpEnabled:allowSignUp});
+  const api=createApp({auth:createAuth(db,{baseURL:appOrigin,secret,trustedOrigins:[appOrigin],allowSignUp}),repo:createRepository(db),labsRepo:createLabsRepository(db),provider:key?createSarvamProvider({apiKey:key}):undefined,origins:[appOrigin],perUserTurns:10,globalTurns:30,signUpEnabled:allowSignUp});
   const site=createSiteApp(api);
   const server=createAdaptorServer({fetch:site.fetch});
   server.once('error',()=>{console.error('Unable to listen on the configured port.');void pool.end();process.exitCode=1});

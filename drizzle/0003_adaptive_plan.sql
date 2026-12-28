@@ -1,0 +1,4 @@
+ALTER TABLE "practice_attempt" ADD COLUMN "target_sa_hz" double precision;--> statement-breakpoint
+ALTER TABLE "practice_profile" ADD COLUMN "plan_reason" text DEFAULT 'start' NOT NULL;--> statement-breakpoint
+ALTER TABLE "practice_attempt" ADD CONSTRAINT "attempt_target_range" CHECK ("practice_attempt"."target_sa_hz" is null or "practice_attempt"."target_sa_hz" between 50 and 2000);--> statement-breakpoint
+ALTER TABLE "practice_profile" ADD CONSTRAINT "profile_plan_reason" CHECK ("practice_profile"."plan_reason" in ('start','calibrate','signal','accuracy','confirm','advance','review','continue','complete'));

@@ -1,10 +1,14 @@
 import {GuruProviderError} from './providers/sarvam.ts';
 import type {GuruExercise,GuruIntent,GuruLanguage,GuruVoiceProvider} from './providers/sarvam.ts';
+import {allowedPlanExercises,evidenceReason,reasonCopy} from '../src/features/guru/core/adaptive-plan.ts';
+import {EXERCISES} from '../src/features/guru/core/curriculum.ts';
+import {localizedCue} from '../src/features/guru/core/lesson-copy.ts';
+import {lessonUi} from '../src/features/guru/core/lesson-ui.ts';
 const ids=new Set(['hold-sa','steady-sa','tap-pulse','sargam','palta']);
 const voices=new Set(['female','male']);
 const languages=new Set(['gu-IN','hi-IN','en-IN']);
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
-const evidenceKeys=new Set(['status','reason','coverage','withinTolerance','medianAbsoluteCents','medianSignedCents','estimatedBpm','medianAbsoluteErrorMs','correction','toleranceCents','toleranceMs','intervals','calibrated','saHz','lastExerciseId','lastPracticed','foundationCompleted','passingAttempts','notesMatched','notesTotal','weakestNote','weakestDirection']);
+const evidenceKeys=new Set(['status','reason','coverage','withinTolerance','medianAbsoluteCents','medianSignedCents','estimatedBpm','medianAbsoluteErrorMs','correction','toleranceCents','toleranceMs','intervals','calibrated','saHz','lastExerciseId','lastPracticed','foundationCompleted','passingAttempts','notesMatched','notesTotal','weakestNote','weakestDirection','priorPassPair']);
 export function createGuruHandler(provider:GuruVoiceProvider,options:{maxTurns:number;reserveTurn?:()=>Promise<boolean>;trustedContext?:()=>Promise<{language:string;exercise:string;goal:string;tutorVoice?:string;evidence:unknown}>}={maxTurns:20}){
   let consumed=0;
   return async (request:Request):Promise<Response>=>{
@@ -27,10 +31,11 @@ export function createGuruHandler(provider:GuruVoiceProvider,options:{maxTurns:n
       }
     }catch{return json({error:'invalid measurement context'},400)}
     const intent=form.get('intent')??'question';
-    if(intent!=='guide'&&intent!=='review'&&intent!=='question')return json({error:'invalid guidance intent'},400);
+    if(intent!=='guide'&&intent!=='review'&&intent!=='question'&&intent!=='goal')return json({error:'invalid guidance intent'},400);
     if(intent==='review'&&evidence.status!=='measured'&&evidence.status!=='retry')return json({error:'Complete a practice attempt first'},400);
     const spoken=form.get('audio'),q=intent==='guide'?'Guide my next exercise.':intent==='review'?'Review my last attempt.':form.get('question');
-    if(intent!=='question'&&spoken instanceof Blob)return json({error:'invalid recording intent'},400);
+    if(intent==='goal'&&!(spoken instanceof Blob))return json({error:'Record your learning goal first'},400);
+    if(intent!=='question'&&intent!=='goal'&&spoken instanceof Blob)return json({error:'invalid recording intent'},400);
     const duration=Number(form.get('durationMs'));
     if(spoken instanceof Blob){
       if(spoken.size>2_000_000||!Number.isFinite(duration)||duration<150||duration>20000)return json({error:'invalid recording'},400);
@@ -38,11 +43,20 @@ export function createGuruHandler(provider:GuruVoiceProvider,options:{maxTurns:n
     if(options.reserveTurn){if(!await options.reserveTurn())return json({error:'daily quota reached'},429);}else consumed++; // count before network, never retry
     try{
       const question=spoken instanceof Blob?(await provider.transcribe({audio:spoken,durationMs:duration,language:language as GuruLanguage})).transcript:(q as string).trim();
-      const answer=await provider.coach({language:language as GuruLanguage,question,intent:intent as GuruIntent,evidence,allowedExercises:[exercise as GuruExercise],confirmedGoal:goal.trim()||undefined,tutorVoice:voice as 'female'|'male'});
+      if(intent==='goal')return json({goalDraft:question.slice(0,500)});
+      const current=exercise as GuruExercise;
+      const allowed=trusted&&(intent==='guide'||intent==='review')?allowedPlanExercises(current,evidence,!!goal.trim()):[current];
+      const answer=await provider.coach({language:language as GuruLanguage,question,intent:intent as GuruIntent,evidence,allowedExercises:allowed,confirmedGoal:goal.trim()||undefined,tutorVoice:voice as 'female'|'male'});
+      if(!allowed.includes(answer.nextExerciseId))return json({error:'bad_response'},502);
+      const lessonPlan=intent==='question'?undefined:{exerciseId:answer.nextExerciseId,reason:evidenceReason(current,answer.nextExerciseId,evidence)};
+      // 105B chooses the lesson. For multi-choice planning, exact practice cues are sourced from the selected exercise, not generated durations.
+      if(allowed.length>1&&lessonPlan){const lang=language as GuruLanguage,selected=EXERCISES[lessonPlan.exerciseId];
+        answer.feedback=reasonCopy[lessonPlan.reason][lang]+' '+lessonUi(lang).afterExample+' '+localizedCue(lang,selected.id,selected.instruction);
+      }
       try{
         const audio=await provider.speak(answer.feedback,language as GuruLanguage,voice as 'female'|'male');
-        return json({question,...answer,audio});
-      }catch(e){return json({question,...answer,speechError:e instanceof GuruProviderError?e.code:'unavailable'})}
+        return json({question,...answer,lessonPlan,audio});
+      }catch(e){return json({question,...answer,lessonPlan,speechError:e instanceof GuruProviderError?e.code:'unavailable'})}
     }catch(e){return json({error:e instanceof GuruProviderError?e.code:'unavailable'},e instanceof GuruProviderError&&e.code==='quota'?402:502)}
   };
 }

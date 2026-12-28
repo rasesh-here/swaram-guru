@@ -10,7 +10,7 @@ export function SiteConsent({show,onClose}:{show:boolean;onClose:()=>void}){
  function choose(next:Choice){try{localStorage.setItem(key,next)}catch{};setChoice(next);onClose()}
  if(choice&&!show)return null;
  return <section className="consent" aria-label="Cookie and analytics preferences">
-  <div><p className="font-bold text-foreground">Your privacy choices</p><p>Necessary sign-in cookies and preferences keep Guru working. Optional Google Analytics measures page usage only with your permission. It uses analytics cookies; advertising tracking is disabled.</p><a href="/privacy" className="small-note underline">Read privacy policy</a></div>
+  <div><p className="font-bold text-foreground">Your privacy choices</p><p>Necessary sign-in cookies and preferences keep Swaram Labs working. Optional Google Analytics measures page usage only with your permission. It uses analytics cookies; advertising tracking is disabled.</p><a href="/privacy" className="small-note underline">Read privacy policy</a></div>
   <div className="consent-actions"><Button variant="outline" onClick={()=>choose('necessary')}>Necessary only</Button><Button onClick={()=>choose('accepted')}>Allow analytics</Button></div>
  </section>;
 }

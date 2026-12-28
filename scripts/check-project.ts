@@ -1,6 +1,6 @@
 import {readdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
-const roots=['src','server','tests','scripts'];
+const roots=['src','server','api','tests','scripts'];
 const issues:string[]=[];
 function walk(dir:string){
  for(const entry of readdirSync(dir,{withFileTypes:true})){

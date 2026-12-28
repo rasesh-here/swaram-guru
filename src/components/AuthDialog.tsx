@@ -46,7 +46,7 @@ export function AuthDialog({open,onDone}:{open:boolean;onDone:()=>void}){
   <Dialog.Overlay className="dialog-overlay"/>
   <Dialog.Content className="dialog-content" onEscapeKeyDown={e=>{if(busy)e.preventDefault()}} onPointerDownOutside={e=>{if(busy)e.preventDefault()}}>
    <Dialog.Title className="dialog-title">{signup?'Create your account':'Welcome back'}</Dialog.Title>
-   <Dialog.Description className="dialog-description">Save your practice history and get personal voice guidance. Guest practice is always available.</Dialog.Description>
+   <Dialog.Description className="dialog-description">Save your private music library and practice history, and get personal voice guidance. Guest practice is always available.</Dialog.Description>
    <Dialog.Close asChild><button type="button" className="icon-btn dialog-close" disabled={busy} aria-label="Close sign-in dialog"><X size={18}/></button></Dialog.Close>
    {connection==='offline'&&<div className="auth-connection" role="status"><p>{unavailable}{import.meta.env.DEV?' Start the API with pnpm dev:api, or run pnpm dev to start both services.':''}</p><Button variant="outline" onClick={()=>{setError('');setRetry(n=>n+1)}}>Retry connection</Button></div>}
    <form onSubmit={submit} className="mt-5" noValidate>

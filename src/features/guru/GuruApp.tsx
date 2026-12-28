@@ -16,6 +16,8 @@ import {PatternLane} from './PatternLane';
 import {PracticeInstrument} from './PracticeInstrument';
 
 import {usePracticeProfile} from './hooks/usePracticeProfile';
+import {comparePractice,reasonCopy} from './core/adaptive-plan';
+
 const percent=(x:number)=>Math.round(x*100)+'%';
 
 
@@ -30,8 +32,9 @@ const feedback: Record<string,string> = {
 };
 
 
-export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;authenticated?:boolean;onSignIn:()=>void}) {
+export function GuruApp({userId,authenticated=false,authResolved=true,onSignIn}:{userId:string;authenticated?:boolean;authResolved?:boolean;onSignIn:()=>void}) {
   const {progress,setProgress,cloudReady,accountLoading,syncMessage,saveAttempt,syncBeforeVoice,recentAttempts}=usePracticeProfile(userId,authenticated);
+  const comparison=comparePractice(recentAttempts);
   const [attempts,setAttempts]=useState<Attempt[]>([]);
   const [guided,setGuided]=useState(false);
   const [autoTurn,setAutoTurn]=useState<{id:number;intent:'guide'|'review'}|null>(null);
@@ -66,7 +69,8 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
     setAttempts(previous=>[...previous,attempt]);
     setProgress(p=>{
       const decision=nextPractice(p.exercise,p.passingAttempts,attempt);
-      return {...p,exercise:decision.exerciseId,passingAttempts:decision.passingAttempts,lastPracticed:new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),completed:decision.reason==='practice_complete'};
+      const planReason=decision.reason==='advance'?'advance':decision.reason==='practice_complete'?'complete':decision.reason==='repeat_for_signal'?'signal':decision.passingAttempts===1?'confirm':'accuracy';
+      return {...p,planReason,exercise:decision.exerciseId,passingAttempts:decision.passingAttempts,lastPracticed:new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),completed:decision.reason==='practice_complete'};
     });
     queueGuidance('review');
   };
@@ -76,7 +80,7 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
       const r=calibrateSa(w);setCalibration(r);
       if(r.status==='measured') {
         setAttempts([]);
-        setProgress(p=>({...p,saHz:r.saHz,exercise:'hold-sa',completed:false,passingAttempts:0,lastPracticed:null}));
+        setProgress(p=>({...p,saHz:r.saHz,planReason:'continue',exercise:'hold-sa',completed:false,passingAttempts:0,lastPracticed:null}));
         queueGuidance('guide');
       }
     });
@@ -149,7 +153,7 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
   const actionLabel=calibrating?copy.findSa:exercise.kind==='pattern'?copy.swars:exercise.kind==='pitch'?copy.hold:copy.rhythm;
   const exampleLabel=exercise.kind==='tap'?copy.hearRhythm:exercise.kind==='pattern'?copy.hearSwars:copy.hearSa;
   const startLabel=calibrating?copy.findSa:exampleLabel;
-  const resetPath=()=>{setGuided(false);setAutoTurn(null);setAttempts([]);setResult(null);setPatternResult(null);setPatternError('');setProgress(p=>({...p,exercise:'hold-sa',completed:false,passingAttempts:0,lastPracticed:null}));};
+  const resetPath=()=>{setGuided(false);setAutoTurn(null);setAttempts([]);setResult(null);setPatternResult(null);setPatternError('');setProgress(p=>({...p,planReason:'start',exercise:'hold-sa',completed:false,passingAttempts:0,lastPracticed:null}));};
   const active=capture.phase!=='idle'||tapping;
   const elapsed=tapping?Math.max(0,tapElapsed):capture.elapsed;
   const countdown=tapping?tapCountdown:capture.countdown;
@@ -171,7 +175,7 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
       </header>
       <div className="studio-grid">
         <div className="studio-main">
-          <GuruVoice ref={guru} guided={guided} onGuidedChange={enabled=>{setGuided(enabled);setAutoTurn(null)}} autoTurn={autoTurn} completed={progress.completed} hadPractice={progress.lastPracticed!==null} passingAttempts={progress.passingAttempts} onPractice={()=>{if(practicing||accountLoading||demo.active)return;document.getElementById('practice-stage')?.scrollIntoView({block:'start'});if(calibrating)action();else playExample()}} language={progress.language} onLanguageChange={language=>setProgress(p=>({...p,language}))} practiceLabel={startLabel} tutorVoice={progress.tutorVoice} onVoiceChange={tutorVoice=>setProgress(p=>({...p,tutorVoice}))} exercise={progress.exercise} goal={progress.goal} evidence={result?.result} disabled={practicing||accountLoading||demo.active} authorized={authenticated&&cloudReady} authenticated={authenticated} beforeAsk={syncBeforeVoice} onBusyChange={setVoiceBusy} onSignIn={onSignIn}/>
+          <GuruVoice ref={guru} userId={userId} authResolved={authResolved} guided={guided} onGuidedChange={enabled=>{setGuided(enabled);setAutoTurn(null)}} autoTurn={autoTurn} completed={progress.completed} hadPractice={progress.lastPracticed!==null} passingAttempts={progress.passingAttempts} onPractice={()=>{if(practicing||accountLoading||demo.active)return;document.getElementById('practice-stage')?.scrollIntoView({block:'start'});if(calibrating)action();else playExample()}} language={progress.language} onLanguageChange={language=>setProgress(p=>({...p,language}))} practiceLabel={startLabel} tutorVoice={progress.tutorVoice} onVoiceChange={tutorVoice=>setProgress(p=>({...p,tutorVoice}))} exercise={progress.exercise} goal={progress.goal} onGoalChange={goal=>setProgress(p=>({...p,goal}))} onPlan={plan=>setProgress(p=>({...p,planReason:plan.reason,...(plan.reason==='review'&&plan.exerciseId!==p.exercise?{exercise:plan.exerciseId,passingAttempts:0,completed:false}:{})}))} evidence={result?.result} disabled={practicing||accountLoading||demo.active} authorized={authenticated&&cloudReady} authenticated={authenticated} beforeAsk={syncBeforeVoice} onBusyChange={setVoiceBusy} onSignIn={onSignIn}/>
           <article className="stage" id="practice-stage" aria-label={name}>
             <div className="stage-copy">
               <div className="stage-label">{calibrating?'Start here':exercise.kind==='tap'?'Laya / timing':exercise.kind==='pattern'?'Swar / alankar':'Sur / pitch'}</div>
@@ -227,13 +231,12 @@ export function GuruApp({userId,authenticated=false,onSignIn}:{userId:string;aut
           <div className="meta-row"><span>Current exercise</span><strong>{progress.completed?'Complete':progress.saHz===null?'Calibration':`${progress.passingAttempts}/2 steady attempts`}</strong></div>
           <div className="meta-row"><span>This session</span><strong>{attempts.length} {attempts.length===1?'attempt':'attempts'}</strong></div>
           <div className="meta-row"><span>Last practice</span><strong>{recentAttempts[0]?new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short'}).format(new Date(recentAttempts[0].recordedAt)):'Not yet'}</strong></div>
+          <section className="recap-card" aria-label="Your adaptive lesson"><h3>{progress.lastPracticed?'Your next riyaz':'Your lesson plan'}</h3><p lang={progress.language}>{reasonCopy[progress.planReason][progress.language]}</p><p><strong>{name}</strong></p>{comparison&&<><p>Last two comparable measured attempts: {exerciseName(progress.language,comparison.exerciseId)}</p><div className="recap-values"><strong>{percent(comparison.previous)}</strong><ArrowRight size={14}/><strong>{percent(comparison.latest)}</strong><span>{comparison.change===0?'Unchanged':(comparison.change>0?'+':'')+comparison.change+' percentage points'}</span></div><p>Same exercise{comparison.exerciseId==='tap-pulse'?' and target tempo':' and reference Sa'}. Not a comparative rating of your voice.</p></>}</section>
           {recentAttempts.length>0&&<section className="practice-history" aria-label="Recent practice"><h3>Recent attempts</h3><ul>{recentAttempts.slice(0,3).map(item=><li key={item.id}><div><strong>{EXERCISES[item.exerciseId].title}</strong><small>{new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(new Date(item.recordedAt))}</small></div><span>{item.accuracy===null?'Retry':percent(item.accuracy)}</span></li>)}</ul><p className="small-note">Measured attempts, not recordings.</p></section>}
           <details className="profile" open={preferencesOpen} onToggle={e=>setPreferencesOpen(e.currentTarget.open)}>
             <summary>Practice preferences <ChevronDown size={17} className="chevron" aria-hidden="true"/></summary>
             <p className="small-note" role="status">{syncMessage}. Your singing audio is not stored.</p>
-            <label className="field" htmlFor="guru-goal">Learning goal
-              <textarea className="field-input" id="guru-goal" disabled={busy} value={progress.goal} onChange={e=>setProgress(p=>({...p,goal:e.target.value.slice(0,500)}))} rows={3} placeholder="Improve my pitch consistency"/>
-            </label>
+
             <div className="mt-4 flex flex-wrap gap-2">
               {progress.saHz!==null&&<Button variant="outline" disabled={busy} onClick={calibrate}>Recalibrate Sa</Button>}
               <Button variant="ghost" disabled={busy} onClick={resetPath}><RotateCcw size={15}/>Restart path</Button>

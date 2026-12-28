@@ -71,6 +71,7 @@ test('Day 2 migration preserves a Day 1 learner and defaults the new streak',asy
   await client.exec("insert into app_user (id,name,email) values ('finished','Finished','finished@example.test'); insert into practice_profile (user_id,sa_hz,exercise,completed) values ('finished',220,'tap-pulse',true)");
   await client.exec(sql('0001_practice_streak.sql'));
   await client.exec(sql('0002_tutor_and_swar_patterns.sql'));
+  await client.exec(sql('0003_adaptive_plan.sql'));
   const repo=createRepository(drizzle(client,{schema})),p=await repo.getProfile('legacy');
   const finished=await repo.getProfile('finished');assert.equal(finished.exercise,'sargam');assert.equal(finished.completed,false);
   assert.equal(p.saHz,220);assert.equal(p.exercise,'steady-sa');assert.equal(p.language,'hi-IN');assert.equal(p.goal,'Daily riyaz');assert.equal(p.passingAttempts,0);assert.equal(p.tutorVoice,'female');

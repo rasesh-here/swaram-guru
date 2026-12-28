@@ -9,6 +9,7 @@
   "project": [
     "src/**/*.{ts,tsx,css}",
     "server/**/*.ts",
+    "api/**/*.ts",
     "scripts/**/*.ts",
     "tests/**/*.ts",
     "*.ts"

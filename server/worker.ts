@@ -2,6 +2,7 @@ import pg from 'pg';
 import {drizzle} from 'drizzle-orm/node-postgres';
 import {schema} from './db/schema.ts';
 import {createRepository} from './db/repository.ts';
+import {createLabsRepository} from './labs/repository.ts';
 import {createAuth} from './auth.ts';
 import {createApp} from './app.ts';
 import {createSarvamProvider} from './providers/sarvam.ts';
@@ -23,7 +24,7 @@ export default {
     try{
       const db=drizzle(pool,{schema});
       const allowSignUp=env.ALLOW_PUBLIC_SIGN_UP==='true';
-      const app=createApp({auth:createAuth(db,{baseURL:env.APP_ORIGIN,secret:env.BETTER_AUTH_SECRET,trustedOrigins:[env.APP_ORIGIN],allowSignUp}),repo:createRepository(db),provider:env.SARVAM_API_KEY?createSarvamProvider({apiKey:env.SARVAM_API_KEY}):undefined,origins:[env.APP_ORIGIN],perUserTurns:10,globalTurns:30,signUpEnabled:allowSignUp});
+      const app=createApp({auth:createAuth(db,{baseURL:env.APP_ORIGIN,secret:env.BETTER_AUTH_SECRET,trustedOrigins:[env.APP_ORIGIN],allowSignUp}),repo:createRepository(db),labsRepo:createLabsRepository(db),provider:env.SARVAM_API_KEY?createSarvamProvider({apiKey:env.SARVAM_API_KEY}):undefined,origins:[env.APP_ORIGIN],perUserTurns:10,globalTurns:30,signUpEnabled:allowSignUp});
       return await app.fetch(request);
     }finally{await pool.end()}
   }

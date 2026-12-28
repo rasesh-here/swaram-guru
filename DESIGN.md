@@ -50,3 +50,6 @@ Offer a clear direct guest action and separate account guidance. Localize the
 main practice actions and correction text, lead with the example before asking
 the learner to sing or tap, and provide a visible three-second preparation interval.
 Avoid showing a positive pitch state when there is no reliable signal.
+
+## Parent workspace
+Swaram Labs is the product shell. The header keeps Home, Guru, Library and Practice tools visible on mobile. The home page leads with the actionable Guru lesson, a repertoire list and compact local instruments. The library has one section navigation, meaningful empty/loading/error states and an owner-scoped detail pane. Keep the same semantic tokens across the workspace, and avoid invented statistics or faux activity. Guest starter records are clearly marked as fictional. The mobile CTA appears only while the main action is out of view.
