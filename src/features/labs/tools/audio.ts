@@ -34,17 +34,17 @@ export function useAudioSession() {
   return {open, close, error};
 }
 
-export function playTone(context: AudioContext, at: number, hz: number, volume: number, duration: number, kind: 'click' | 'drone' | 'piano') {
+export function playTone(context: AudioContext, at: number, hz: number, volume: number, duration: number, kind: 'click' | 'drone' | 'piano' | 'woodblock' | 'bell') {
   if (!Number.isFinite(hz) || hz <= 0 || volume <= 0) return;
-  const harmonics = kind === 'drone' ? [1, .38, .19, .095, .04] : kind === 'piano' ? [1, .28, .12] : [1];
+  const harmonics = kind === 'drone' ? [1, .38, .19, .095, .04] : kind === 'piano' ? [1, .28, .12] : kind === 'bell' ? [1,.32,.16] : [1];
   harmonics.forEach((weight, i) => {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     const amplitude = Math.max(0.0001, Math.min(.12, volume) * weight);
-    oscillator.type = 'sine';
+    oscillator.type = kind === 'woodblock' ? 'triangle' : kind === 'click' ? 'square' : 'sine';
     oscillator.frequency.value = hz * (i + 1);
     gain.gain.setValueAtTime(.0001, at);
-    gain.gain.linearRampToValueAtTime(amplitude, at + .012);
+    gain.gain.linearRampToValueAtTime(amplitude, at + Math.min(.012,duration * .2));
     gain.gain.exponentialRampToValueAtTime(.0001, at + duration);
     oscillator.connect(gain).connect(context.destination);
     oscillator.start(at);
@@ -63,12 +63,14 @@ export function usePulseLoop(pulse: Pulse, stopSignal: number) {
   action.current = pulse;
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const run = useRef(0);
+  const pendingStart = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [starting, setStarting] = useState(false);
   const [beat, setBeat] = useState(-1);
 
   function stop() {
     run.current += 1;
+    pendingStart.current = false;
     if (timer.current !== null) clearInterval(timer.current);
     timer.current = null;
     audio.close();
@@ -80,17 +82,20 @@ export function usePulseLoop(pulse: Pulse, stopSignal: number) {
   useEffect(() => stop(), [stopSignal]);
   useEffect(() => () => {
     run.current += 1;
+    pendingStart.current = false;
     if (timer.current !== null) clearInterval(timer.current);
     timer.current = null;
     audio.close();
   }, []);
 
   async function start() {
-    if (timer.current !== null || starting) return;
+    if (timer.current !== null || pendingStart.current) return;
+    pendingStart.current = true;
     const request = ++run.current;
     setStarting(true);
     const context = await audio.open();
     if (run.current !== request) return;
+    pendingStart.current = false;
     setStarting(false);
     if (!context) return;
 

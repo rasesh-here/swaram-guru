@@ -1,7 +1,7 @@
 import React, {lazy, Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource-variable/manrope';
-import '@fontsource-variable/newsreader';
+
 import '@fontsource/noto-sans-gujarati/gujarati-400.css';
 import '@fontsource/noto-sans-devanagari/devanagari-400.css';
 import {App} from './App';

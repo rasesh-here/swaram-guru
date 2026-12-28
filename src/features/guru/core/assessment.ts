@@ -58,7 +58,7 @@ function quantile(values: readonly Weighted[], p: number): number {
   }
   return sorted.at(-1)!.value;
 }
-function weightedFrames(w: CaptureWindow): { frames: Weighted[]; coverage: number } | Retry {
+function weightedFrames(w: CaptureWindow,minCoverage=MIN_COVERAGE): { frames: Weighted[]; coverage: number } | Retry {
   const duration = w.endMs - w.startMs;
   if (!Number.isFinite(w.startMs) || !Number.isFinite(w.endMs) || duration < 1500 || duration > 30000 || w.observations.length > 10000) {
     return { status: 'retry', reason: 'invalid_input' };
@@ -75,18 +75,20 @@ function weightedFrames(w: CaptureWindow): { frames: Weighted[]; coverage: numbe
     }
   }
   const coverage = frames.reduce((a,b) => a + b.weight, 0) / duration;
-  if (coverage < MIN_COVERAGE || frames.length < 8) {
+  if (coverage < minCoverage || frames.length < 8) {
     return { status: 'retry', reason: 'insufficient_signal', coverage: round(coverage, 3) };
   }
   return { frames, coverage };
 }
 export function calibrateSa(w: CaptureWindow): SaCalibration | Retry {
-  const out = weightedFrames(w);
+  // A tonic needs two reliable seconds in a four-second beginner window.
+  // Actual exercises keep the stricter coverage and pitch accuracy rules.
+  const out = weightedFrames(w,0.5);
   if ('status' in out) return out;
   const saHz = quantile(out.frames, 0.5);
   const deviations = out.frames.map(f => ({ value: Math.abs(centsBetween(f.value, saHz)), weight: f.weight }));
   const spread = quantile(deviations, 0.9);
-  if (spread > 35) return { status: 'retry', reason: 'unstable_sa', coverage: round(out.coverage, 3) };
+  if (spread > 65) return { status: 'retry', reason: 'unstable_sa', coverage: round(out.coverage, 3) };
   return { status: 'measured', saHz: round(saHz, 2), coverage: round(out.coverage, 3), spreadCents: round(spread) };
 }
 export function assessHeldPitch(w: CaptureWindow, targetHz: number, toleranceCents = 25): PitchAssessment | Retry {

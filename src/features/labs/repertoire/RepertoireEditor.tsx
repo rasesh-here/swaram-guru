@@ -17,8 +17,8 @@ function SongPicker({songs,selected,onChange,busy}:{songs:Song[];selected:string
    const next=[...selected];[next[index],next[target]]=[next[target]!,next[index]!];onChange(next);
  }
  return <fieldset className="rep-song-picker" disabled={busy}>
-  <legend>Setlist</legend><p className="small-note">Choose repertoire entries in performance order.</p>
-  {!songs.length&&<p className="small-note mt-2">Add a repertoire entry first.</p>}
+  <legend>Setlist</legend><p className="small-note">Choose songs in rehearsal or performance order.</p>
+  {!songs.length&&<p className="small-note mt-2">Add a song first.</p>}
   <ul>{ordered.map(song=>{
    const index=selected.indexOf(song.id);return <li key={song.id}>
     <label><input type="checkbox" checked={index>=0} onChange={()=>onChange(index>=0?selected.filter(id=>id!==song.id):[...selected,song.id])}/><span>{index>=0?String(index+1)+'. ':''}{song.title}</span></label>
@@ -28,7 +28,7 @@ function SongPicker({songs,selected,onChange,busy}:{songs:Song[];selected:string
  </fieldset>
 }
 export function RepertoireEditor({section,item,songs,busy,error,onClose,onSave}:EditorProps){
- const label=section==='songs'?'repertoire entry':section==='collections'?'collection':section==='events'?'event':'note';
+ const label=section==='songs'?'song':section==='collections'?'collection':section==='events'?'event':'note';
  const original:Inputs[Section]=item??blank[section];
  const eventDraft=section==='events'?original as Inputs['events']:null;
  const [selected,setSelected]=useState('songIds' in original?[...original.songIds]:[]);
@@ -62,7 +62,7 @@ export function RepertoireEditor({section,item,songs,busy,error,onClose,onSave}:
       {'description' in original&&<label className="field">{section==='notes'?'Note':'Description'}<textarea className="field-input" name="description" rows={4} maxLength={2000} defaultValue={original.description}/></label>}
       {eventDraft&&<div className="rep-fields"><label className="field">Date<input className="field-input" type="date" name="date" defaultValue={eventDraft.date??''}/></label><label className="field">Venue<input className="field-input" name="venue" maxLength={120} defaultValue={eventDraft.venue}/></label></div>}
       {'songIds' in original&&<SongPicker songs={songs} selected={selected} onChange={setSelected} busy={busy}/>}
-      {'songId' in original&&<><label className="field">Linked repertoire entry<select name="songId" className="field-input" defaultValue={original.songId??''}><option value="">None</option>{songs.map(song=><option key={song.id} value={song.id}>{song.title}</option>)}</select></label><div className="rep-flags"><label><input type="checkbox" name="pinned" defaultChecked={original.pinned}/> Pin this note</label><label><input type="checkbox" name="archived" defaultChecked={original.archived}/> Archive</label></div></>}
+      {'songId' in original&&<><label className="field">Linked song<select name="songId" className="field-input" defaultValue={original.songId??''}><option value="">None</option>{songs.map(song=><option key={song.id} value={song.id}>{song.title}</option>)}</select></label><div className="rep-flags"><label><input type="checkbox" name="pinned" defaultChecked={original.pinned}/> Pin this note</label><label><input type="checkbox" name="archived" defaultChecked={original.archived}/> Archive</label></div></>}
      </fieldset>
      {(validation||error)&&<p role="alert" className="alert-text">{validation||error}</p>}
      <div className="rep-dialog-actions"><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" disabled={busy}>{busy?'Saving...':'Save '+label}</Button></div>

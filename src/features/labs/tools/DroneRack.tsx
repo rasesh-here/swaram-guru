@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Play, Square} from 'lucide-react';
 import {Button} from '../../../components/ui/button';
 import {midiHz, pitchName} from './music';
@@ -6,7 +6,7 @@ import {playTone, usePulseLoop} from './audio';
 
 const TONICS = Array.from({length: 36}, (_, index) => 36 + index);
 
-export function DroneRack({stopSignal}: {stopSignal: number}) {
+export function DroneRack({stopSignal,onStatus}: {stopSignal: number; onStatus?: (text: string) => void}) {
   const [tonic, setTonic] = useState(48);
   const [interval, setInterval] = useState<'Pa' | 'Ma'>('Pa');
   const [speed, setSpeed] = useState(1);
@@ -19,6 +19,8 @@ export function DroneRack({stopSignal}: {stopSignal: number}) {
     playTone(context, time, hz * ratio, volume * .11, spacing * 2.6, 'drone');
     return spacing;
   }, stopSignal);
+
+  useEffect(() => onStatus?.(loop.playing ? pitchName(tonic) + ' Sa' : ''), [loop.playing, tonic, onStatus]);
 
   return <section className="labs-tool-card" aria-label="Tanpura reference">
     <div className="labs-rack-head">

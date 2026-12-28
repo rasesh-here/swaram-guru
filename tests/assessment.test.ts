@@ -55,3 +55,10 @@ test('palta follows the alankar and completes only after two assessed passes',()
  assert.equal(nextPractice('palta',0,{exerciseId:'palta',result:palta}).passingAttempts,1);
  assert.deepEqual(nextPractice('palta',1,{exerciseId:'palta',result:palta}),{exerciseId:'palta',reason:'practice_complete',passingAttempts:0});
 });
+
+test('Sa calibration accepts two stable seconds with breath gaps without lowering exercise standards',()=>{
+ const w=windowFor(220);
+ w.observations.forEach(o=>{if(o.timestampMs<800||o.timestampMs>=2960){o.freqHz=0;o.confidence=0}});
+ const r=calibrateSa(w);assert.equal(r.status,'measured');if(r.status==='measured')assert.ok(r.coverage>=.5&&r.coverage<.6);
+ assert.equal(assessHeldPitch(w,220).status,'retry');
+});

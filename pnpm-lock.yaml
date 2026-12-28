@@ -11,9 +11,6 @@ importers:
       '@fontsource-variable/manrope':
         specifier: 5.3.2
         version: 5.3.2
-      '@fontsource-variable/newsreader':
-        specifier: 5.3.1
-        version: 5.3.1
       '@fontsource/noto-sans-devanagari':
         specifier: 5.3.2
         version: 5.3.2
@@ -638,9 +635,6 @@ packages:
 
   '@fontsource-variable/manrope@5.3.2':
     resolution: {integrity: sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==}
-
-  '@fontsource-variable/newsreader@5.3.1':
-    resolution: {integrity: sha512-4Q0C5ZKVhL2s6H89ZGsbqdSkA7mc4mcbjw1281TLggSU5ukNrCmF4Ut+4FQmirV/uXzqJ8bw68oe6xRs+tDf3A==}
 
   '@fontsource/noto-sans-devanagari@5.3.2':
     resolution: {integrity: sha512-+Xavw/t+nCMCdfY/SF0HSkObUjBK09I60fKTy4JMK8jEHKy1ihXJksO47qyiwN9ZH3JviQubvIKJCA3yfHiPHA==}
@@ -2398,8 +2392,6 @@ snapshots:
     optional: true
 
   '@fontsource-variable/manrope@5.3.2': {}
-
-  '@fontsource-variable/newsreader@5.3.1': {}
 
   '@fontsource/noto-sans-devanagari@5.3.2': {}
 

@@ -11,7 +11,7 @@ Source of truth: src/theme.css. Semantic color tokens cover page, surface, ink,
 quiet text, borders, primary action, accent, errors, focus, stage and stage
 controls. Light and dark modes share the same token names. Do not set literal
 colors in JSX. Change the theme stylesheet instead.
-Manrope Variable is body/UI; Newsreader Variable is the upright display face
+Manrope Variable is the compact body/UI and display face
 for the instrument and lesson. Gujarati and Devanagari use self-hosted Noto
 fonts. No cursive typography.
 Spacing: 8-unit rhythm with 4-unit refinements. Buttons have 44px minimum height.
@@ -38,7 +38,7 @@ No third-party template code was copied into the interface.
 Reference: https://www.sarvam.ai/ and the owner-provided homepage screenshot.
 Use the confident editorial hierarchy, generous whitespace, restrained color
 washes and a real interactive product preview as inspiration. Keep our own
-practice-first, instrument-studio identity: warm paper, deep green and brass,
+practice-first, instrument-studio identity: Core white and charcoal with warm amber accents,
 not Sarvam branding, colors, or assets. Defer the landing-page polish until
 the full measured practice and spoken guidance loop works.
 
@@ -52,4 +52,4 @@ the learner to sing or tap, and provide a visible three-second preparation inter
 Avoid showing a positive pitch state when there is no reliable signal.
 
 ## Parent workspace
-Swaram Labs is the product shell. The header keeps Home, Guru, Library and Practice tools visible on mobile. The home page leads with the actionable Guru lesson, a repertoire list and compact local instruments. The library has one section navigation, meaningful empty/loading/error states and an owner-scoped detail pane. Keep the same semantic tokens across the workspace, and avoid invented statistics or faux activity. Guest starter records are clearly marked as fictional. The mobile CTA appears only while the main action is out of view.
+Swaram Labs is the product shell and follows the existing private Swaram Core layout. The desktop workspace uses a 256px sidebar (All Songs, Collections, Events & Flow, Notes, Swaram Guru, Sound Studio, PitchLens), with an accessible drawer on smaller screens and a compact page header. The public landing page has a truthful learning-path preview and direct links to the repertoire and tools. The library has one section navigation, meaningful empty/loading/error states and an owner-scoped detail pane. Keep the same semantic tokens across the workspace, and avoid invented statistics or faux activity. Guest starter records are clearly marked as fictional. The mobile CTA appears only while the main action is out of view.

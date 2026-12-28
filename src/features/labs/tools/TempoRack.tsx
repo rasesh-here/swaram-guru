@@ -1,20 +1,23 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Play, RotateCcw, Square} from 'lucide-react';
 import {Button} from '../../../components/ui/button';
 import {playTone, usePulseLoop} from './audio';
 import {tapBpm} from './music';
 
-export function TempoRack({stopSignal}: {stopSignal: number}) {
+export function TempoRack({stopSignal,onStatus}: {stopSignal: number; onStatus?: (text: string) => void}) {
   const [bpm, setBpm] = useState(80);
   const [meter, setMeter] = useState(4);
   const [volume, setVolume] = useState(.7);
+  const [sound,setSound] = useState<'click' | 'woodblock' | 'bell'>('woodblock');
   const [taps, setTaps] = useState<number[]>([]);
   const estimated = tapBpm(taps);
   const loop = usePulseLoop((context, time, beat) => {
     const first = beat % meter === 0;
-    playTone(context, time, first ? 980 : 580, volume * (first ? .115 : .075), .09, 'click');
+    playTone(context, time, sound === 'bell' ? first ? 1320 : 880 : sound === 'woodblock' ? first ? 980 : 650 : first ? 1600 : 1000, volume * (first ? .115 : .075), sound === 'bell' ? .15 : sound === 'woodblock' ? .045 : .03, sound);
     return 60 / bpm;
   }, stopSignal);
+
+  useEffect(() => onStatus?.(loop.playing ? bpm + ' BPM' : ''), [loop.playing, bpm, onStatus]);
 
   function tap() {
     const now = performance.now();
@@ -42,11 +45,14 @@ export function TempoRack({stopSignal}: {stopSignal: number}) {
         {Array.from({length: meter}, (_, i) => <span key={i} data-active={loop.playing && loop.beat % meter === i} data-first={i === 0}>{i + 1}</span>)}
       </div>
       <label className="labs-control labs-range labs-tempo-slider"><span>Tempo <strong>{bpm} BPM</strong></span><input type="range" aria-label="Tempo in BPM" min="30" max="300" step="1" value={bpm} onChange={event => selectBpm(Number(event.target.value))}/></label>
-      <div className="labs-presets">{[60, 80, 100, 120, 160].map(value => <button type="button" aria-pressed={value === bpm} key={value} onClick={() => selectBpm(value)}>{value}</button>)}</div>
+      <div className="labs-presets">{[60, 72, 90, 108, 120, 140, 160].map(value => <button type="button" aria-pressed={value === bpm} key={value} onClick={() => selectBpm(value)}>{value}</button>)}</div>
     </div>
     <div className="labs-control-grid">
       <label className="labs-control">Beats per measure
-        <select value={meter} onChange={event => setMeter(Number(event.target.value))}>{[2, 3, 4, 5, 6, 7, 8, 12, 16].map(count => <option key={count} value={count}>{count} beats</option>)}</select>
+        <select value={meter} onChange={event => setMeter(Number(event.target.value))}>{[2, 3, 4, 5, 6, 7, 8, 10, 12, 16].map(count => <option key={count} value={count}>{count} beats</option>)}</select>
+      </label>
+      <label className="labs-control">Click sound
+        <select value={sound} onChange={event => setSound(event.target.value as typeof sound)}><option value="woodblock">Woodblock</option><option value="bell">Bell</option><option value="click">Digital click</option></select>
       </label>
       <label className="labs-control labs-range"><span>Volume <strong>{Math.round(volume * 100)}%</strong></span><input type="range" min="0" max="1" step=".01" value={volume} onChange={event => setVolume(Number(event.target.value))}/></label>
     </div>

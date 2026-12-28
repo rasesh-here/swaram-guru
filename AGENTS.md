@@ -67,6 +67,6 @@ count-in and live pitch labels must never claim measured results before capture;
 test cancellation, the complete attempt and guest/auth entry points.
 
 ## Labs workspace
-- Treat the original sibling Swaram Labs repository as read-only. Never fetch, copy or migrate that project's real Supabase data, private songs, collections, events, notes or credentials. Use the fictional sample workspace and portable owner-scoped PostgreSQL tables in this project.
+- Treat the original sibling private project (Swaram Core, previously Swaram Labs) as read-only. Its existing checkout path is preserved until an explicitly coordinated rename; this public hackathon product is named Swaram Labs and includes Swaram Guru. Never fetch, copy or migrate that project's real Supabase data, private songs, collections, events, notes or credentials. Use the fictional sample workspace and portable owner-scoped PostgreSQL tables in this project.
 - The workspace library is read-only for guests; signed-in accounts receive their own editable seed once, with associations scoped by owner. Report overlap with pre-hackathon Labs work honestly.
 - Keep Guru the core hackathon demonstration. Verify a cold signed-out mobile entry, library privacy, and an authenticated teaching loop; the live link alone is not proof that the judge can access Guru voice.

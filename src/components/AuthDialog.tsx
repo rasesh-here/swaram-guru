@@ -7,7 +7,7 @@ import {authClient} from '../lib/auth-client';
 
 type Connection='checking'|'ready'|'offline';
 const unavailable='Account service is temporarily unavailable. Guest practice is still available.';
-export function AuthDialog({open,onDone}:{open:boolean;onDone:()=>void}){
+export function AuthDialog({open,onDone,onReturnFocus}:{open:boolean;onDone:()=>void;onReturnFocus:()=>void}){
  const [signup,setSignup]=useState(false),[email,setEmail]=useState(''),[name,setName]=useState(''),[password,setPassword]=useState('');
  const [visible,setVisible]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false),[connection,setConnection]=useState<Connection>('checking'),[retry,setRetry]=useState(0),[signUpEnabled,setSignUpEnabled]=useState(false);
  useEffect(()=>{
@@ -44,7 +44,7 @@ export function AuthDialog({open,onDone}:{open:boolean;onDone:()=>void}){
  }
  return <Dialog.Portal>
   <Dialog.Overlay className="dialog-overlay"/>
-  <Dialog.Content className="dialog-content" onEscapeKeyDown={e=>{if(busy)e.preventDefault()}} onPointerDownOutside={e=>{if(busy)e.preventDefault()}}>
+  <Dialog.Content className="dialog-content" onCloseAutoFocus={e=>{e.preventDefault();onReturnFocus()}} onEscapeKeyDown={e=>{if(busy)e.preventDefault()}} onPointerDownOutside={e=>{if(busy)e.preventDefault()}}>
    <Dialog.Title className="dialog-title">{signup?'Create your account':'Welcome back'}</Dialog.Title>
    <Dialog.Description className="dialog-description">Save your private music library and practice history, and get personal voice guidance. Guest practice is always available.</Dialog.Description>
    <Dialog.Close asChild><button type="button" className="icon-btn dialog-close" disabled={busy} aria-label="Close sign-in dialog"><X size={18}/></button></Dialog.Close>

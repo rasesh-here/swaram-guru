@@ -1,6 +1,6 @@
 import {useEffect,useImperativeHandle,useRef,useState} from 'react';
 import type {Ref} from 'react';
-import {Mic,Volume2,Send,ArrowRight,Keyboard,X} from 'lucide-react';
+import {Mic,Volume2,Send,ArrowRight,Keyboard,X,Settings2,MessageCircle} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import type {ExerciseId,TutorVoice} from './core/curriculum';
 import {lessonOpening} from './core/lesson-copy';
@@ -14,20 +14,22 @@ type Intent='guide'|'review'|'question'|'goal';
 type LessonPlan={exerciseId:ExerciseId;reason:PlanReason};
 type Clip={audio:Blob;durationMs:number};
 export type GuruVoiceHandle={review:()=>void};
-type Props={ref?:Ref<GuruVoiceHandle>;userId:string;authResolved:boolean;guided:boolean;onGuidedChange:(enabled:boolean)=>void;autoTurn:{id:number;intent:'guide'|'review'}|null;completed:boolean;hadPractice:boolean;passingAttempts:number;onPractice:()=>void;language:'gu-IN'|'hi-IN'|'en-IN';onLanguageChange:(language:'gu-IN'|'hi-IN'|'en-IN')=>void;practiceLabel:string;tutorVoice:TutorVoice;onVoiceChange:(voice:TutorVoice)=>void;exercise:ExerciseId;goal:string;onGoalChange:(goal:string)=>void;onPlan:(plan:LessonPlan)=>void;evidence:unknown;disabled:boolean;authorized:boolean;authenticated:boolean;beforeAsk:()=>Promise<void>;onBusyChange:(x:boolean)=>void;onSignIn:()=>void};
+type Props={ref?:Ref<GuruVoiceHandle>;userId:string;authResolved:boolean;guided:boolean;onGuidedChange:(enabled:boolean)=>void;autoTurn:{id:number;intent:'guide'|'review'}|null;completed:boolean;hadPractice:boolean;passingAttempts:number;onPractice:()=>void;language:'gu-IN'|'hi-IN'|'en-IN';practiceLabel:string;tutorVoice:TutorVoice;onVoiceChange:(voice:TutorVoice)=>void;exercise:ExerciseId;goal:string;onGoalChange:(goal:string)=>void;onPlan:(plan:LessonPlan)=>void;evidence:unknown;disabled:boolean;authorized:boolean;authenticated:boolean;beforeAsk:()=>Promise<void>;onBusyChange:(x:boolean)=>void;onSignIn:()=>void};
 type Answer={intent:Intent;question:string;feedback:string;audio?:{base64:string;mimeType:string};speechError?:string};
-export function GuruVoice({ref,userId,authResolved,guided,onGuidedChange,autoTurn,completed,hadPractice,passingAttempts,onPractice,language,onLanguageChange,practiceLabel,tutorVoice,onVoiceChange,exercise,goal,onGoalChange,onPlan,evidence,disabled,authorized,authenticated,beforeAsk,onBusyChange,onSignIn}:Props){
+export function GuruVoice({ref,userId,authResolved,guided,onGuidedChange,autoTurn,completed,hadPractice,passingAttempts,onPractice,language,practiceLabel,tutorVoice,onVoiceChange,exercise,goal,onGoalChange,onPlan,evidence,disabled,authorized,authenticated,beforeAsk,onBusyChange,onSignIn}:Props){
   const [question,setQuestion]=useState(''),[clip,setClip]=useState<Clip|null>(null),[recording,setRecording]=useState(false),[loading,setLoading]=useState(false),[answer,setAnswer]=useState<Answer|null>(null),[error,setError]=useState('');
-  const [goalDraft,setGoalDraft]=useState(goal),[goalEditing,setGoalEditing]=useState(!goal),[recordingPurpose,setRecordingPurpose]=useState<'question'|'goal'>('question');
-  useEffect(()=>{setGoalDraft(goal);setGoalEditing(!goal)},[goal]);
+  const [settingsOpen,setSettingsOpen]=useState(false),[questionOpen,setQuestionOpen]=useState(false);
+  const [goalDraft,setGoalDraft]=useState(goal),[goalEditing,setGoalEditing]=useState(!goal),[goalExpanded,setGoalExpanded]=useState(!!goal),[recordingPurpose,setRecordingPurpose]=useState<'question'|'goal'>('question');
+  useEffect(()=>{setGoalDraft(goal);setGoalEditing(!goal);setGoalExpanded(!!goal)},[goal]);
   useEffect(()=>{
-    if(!authResolved||authenticated&&!authorized)return;
+    // A transient guest view during session hydration must not consume a private draft.
+    if(!authResolved||!authenticated||!authorized)return;
     try{
       const key='swaram-guru-goal-draft',raw=sessionStorage.getItem(key);if(!raw)return;
       sessionStorage.removeItem(key);
       const draft=JSON.parse(raw);
-      if(authenticated&&draft.userId===userId&&typeof draft.goal==='string'&&draft.goal.trim()){
-        setGoalDraft(draft.goal.trim().slice(0,500));setGoalEditing(true);
+      if(draft.userId===userId&&typeof draft.goal==='string'&&draft.goal.trim()){
+        setGoalDraft(draft.goal.trim().slice(0,500));setGoalEditing(true);setGoalExpanded(true);setSettingsOpen(true);
       }
     }catch{/* A malformed or unavailable session draft cannot affect saved progress. */}
   },[authResolved,authenticated,authorized,userId]);
@@ -63,7 +65,7 @@ export function GuruVoice({ref,userId,authResolved,guided,onGuidedChange,autoTur
       if(!res.ok)throw Error(typeof data.error==='string'?data.error:'Guru service unavailable');
       if(intent==='goal'){
         if(typeof data.goalDraft!=='string'||!data.goalDraft.trim())throw Error('No clear goal heard. Try again.');
-        if(mounted.current){setGoalDraft(data.goalDraft.slice(0,500));setGoalEditing(true);setClip(null)}
+        if(mounted.current){setGoalDraft(data.goalDraft.slice(0,500));setGoalEditing(true);setGoalExpanded(true);setSettingsOpen(true);setClip(null)}
         return;
       }
       if(typeof data.feedback!=='string'||typeof data.question!=='string')throw Error('Invalid Guru response');
@@ -109,42 +111,48 @@ export function GuruVoice({ref,userId,authResolved,guided,onGuidedChange,autoTur
   }
 
   useImperativeHandle(ref,()=>({review:()=>{if(draft){setError('Send or discard your question before requesting a correction.');return}if(!busy&&evidence!=null)void ask('review')}}));
-  const originalOpening=language==='gu-IN'?'આજે આપણે આરામથી રિયાઝ કરીશું. પહેલાં સાંભળો, પછી જાતે પ્રયત્ન કરો.':language==='hi-IN'?'आज आराम से रियाज़ करेंगे। पहले सुनिए, फिर स्वयं अभ्यास कीजिए।':'Take your time today. Listen, practise, then get one helpful correction.';
+  const originalOpening=language==='gu-IN'?'ચાલો, આજે શાંતિથી રિયાઝ શરૂ કરીએ. પહેલાં ધ્યાનથી સાંભળો, પછી તમારા સહજ અવાજમાં ગાઓ. આપણે એક એક બાબત સુધારતા જઈશું.':language==='hi-IN'?'चलिए, आज आराम से रियाज़ शुरू करें। पहले ध्यान से सुनिए, फिर अपनी सहज आवाज़ में गाइए। हम एक-एक बात सुधारते चलेंगे।':'Let us begin gently. Listen first, then try it in your own voice. We will improve one thing at a time.';
   const opening=lessonOpening(language,completed,hadPractice,passingAttempts,originalOpening);
   return <article className="voice-panel guru-guidance" id="guru">
-    <div className="guru-heading"><div className="guru-avatar"><img src="/favicon.svg" alt="" width="48" height="48"/></div><div className="flex-1 min-w-0"><p className="small-note">Your AI practice companion</p><h2>Guru's guidance</h2></div><label className="guru-language"><span className="sr-only">Guru language</span><select id="guru-language" aria-label="Guru language" value={language} disabled={disabled||recording||loading||playing||askingPermission||previewing} onChange={e=>onLanguageChange(e.target.value as Props['language'])}><option value="gu-IN">ગુજરાતી</option><option value="hi-IN">हिन्दी</option><option value="en-IN">English</option></select></label></div>
+    <div className="guru-heading"><div className="guru-avatar"><img src="/favicon.svg" alt="" width="48" height="48"/></div><div className="flex-1 min-w-0"><h2>Guru's guidance</h2><p className="small-note">{guided?'Guided riyaz is on':'Your personal practice guide'}</p></div><Button variant="ghost" aria-expanded={settingsOpen} aria-controls="guru-settings" disabled={recording||loading||askingPermission||playing||previewing} onClick={()=>setSettingsOpen(v=>!v)}><Settings2 size={16}/> Tutor & goal</Button></div>
     <p className="guru-opening" lang={language}>{opening}</p>
+    {!authorized?<div className="guru-actions">
+
+      <Button variant="outline" disabled={disabled||previewing} onClick={authenticated?()=>window.location.reload():onSignIn}>{authenticated?'Reconnect to Guru':'Sign in for voice guidance'}</Button>
+
+    </div>:
+      <div className="guru-actions">
+        <Button disabled={busy||draft||completed} onClick={()=>{onGuidedChange(true);void ask('guide')}}><Volume2 size={18}/>{loading?'Guru is preparing guidance':guided?'Listen to Guru':hadPractice?'Resume guided riyaz':'Begin guided riyaz'}</Button>
+        {guided&&<Button variant="ghost" disabled={busy} onClick={()=>onGuidedChange(false)}>Pause guidance</Button>}
+        {evidence!=null&&<Button variant="outline" disabled={busy||draft} onClick={()=>void ask('review')}><Volume2 size={16}/>Hear correction</Button>}
+        <Button variant="outline" aria-expanded={questionOpen} aria-controls="guru-question-options" disabled={recording||askingPermission||loading||playing} onClick={()=>setQuestionOpen(v=>!v)}><MessageCircle size={16}/>Ask Guru</Button>
+      </div>
+    }
+    {questionOpen&&authorized&&<div id="guru-question-options" className="guru-question-options"><Button variant="outline" disabled={busy||draft} onClick={()=>void record()}><Mic size={17}/>{askingPermission?'Requesting access':'Ask aloud'}</Button><Button variant="ghost" disabled={busy||!!clip} onClick={()=>setTyping(t=>!t)}><Keyboard size={16}/>{typing?'Hide text input':'Type a question'}</Button></div>}
+    <div id="guru-settings" hidden={!settingsOpen}>
+    <div className="voice-choice" role="group" aria-label="Tutor voice"><span className="small-note">Tutor voice</span><div className="voice-options">{(['female','male'] as const).map(voice=><button type="button" key={voice} disabled={disabled||recording||loading||playing||askingPermission||previewing} aria-pressed={tutorVoice===voice} onClick={()=>onVoiceChange(voice)}>{voice==='female'?'Female':'Male'}</button>)}</div><Button variant="ghost" disabled={disabled||recording||loading||playing||askingPermission} onClick={()=>{if(previewing){previewRef.current?.pause();return}setPreviewError('');void previewRef.current?.play().catch(()=>setPreviewError('Voice preview unavailable. Try again.'))}}><Volume2 size={15}/>{previewing?'Stop preview':'Preview voice'}</Button><audio ref={previewRef} preload="none" src={'/voices/'+language+'-'+tutorVoice+'.mp3'} onPlay={()=>setPreviewing(true)} onPause={()=>setPreviewing(false)} onEnded={()=>setPreviewing(false)} onError={()=>{setPreviewing(false);setPreviewError('Voice preview unavailable. Try again.')}}/></div>
+    {previewError&&<p className="alert-text" role="alert">{previewError}</p>}
     <section className="goal-card" aria-label="Practice goal">
-      <h3>Today's learning goal</h3><p className="small-note">Type a practice goal or dictate a teacher's instruction. Review and confirm it before Guru uses it.</p>
+      <div className="goal-heading"><div><h3>Learning goal <small>(optional)</small></h3>{!goalExpanded&&<p className="small-note">{goal?'You have a confirmed goal.':goalDraft?'Your draft is not saved yet.':'Set a goal from your own practice or your teacher.'}</p>}</div><Button variant="ghost" aria-expanded={goalExpanded} aria-controls="guru-goal-panel" onClick={()=>setGoalExpanded(value=>!value)}>{goalExpanded?'Hide':goal||goalDraft?'View goal':'Set goal'}</Button></div>
+      {goalExpanded&&<div id="guru-goal-panel"><p className="small-note">Guru uses your instruction only after you confirm it.</p>
       {goal&&!goalEditing?<><p className="goal-confirmed">Confirmed goal</p><p>{goal}</p><Button variant="ghost" disabled={disabled||recording||loading||playing||askingPermission} onClick={()=>{setGoalDraft(goal);setGoalEditing(true)}}>Edit goal</Button></>:<>
         <label className="sr-only" htmlFor="guru-goal">Learning goal draft</label><textarea id="guru-goal" value={goalDraft} maxLength={500} rows={2} disabled={disabled||recording||loading||playing||askingPermission} onChange={e=>setGoalDraft(e.target.value)} placeholder="Improve my pitch consistency"/>
         <div className="goal-controls"><Button disabled={!goalDraft.trim()||disabled||recording||loading||playing||askingPermission} onClick={()=>{onGoalChange(goalDraft.trim());setGoalEditing(false)}}>Confirm goal</Button>{authorized&&<Button variant="outline" disabled={busy||draft} onClick={()=>void record('goal')}><Mic size={16}/>Dictate goal</Button>}{goal&&<Button variant="ghost" disabled={disabled||recording||loading} onClick={()=>{setGoalDraft(goal);setGoalEditing(false)}}>Cancel edit</Button>}</div>
         {goal&&<p className="small-note">Current confirmed goal: {goal}</p>}
       </>}
+      </div>}
     </section>
-    <div className="voice-choice" role="group" aria-label="Tutor voice"><span className="small-note">Tutor voice</span><div className="voice-options">{(['female','male'] as const).map(voice=><button type="button" key={voice} disabled={disabled||recording||loading||playing||askingPermission||previewing} aria-pressed={tutorVoice===voice} onClick={()=>onVoiceChange(voice)}>{voice==='female'?'Female':'Male'}</button>)}</div><Button variant="ghost" disabled={disabled||recording||loading||playing||askingPermission} onClick={()=>{if(previewing){previewRef.current?.pause();return}setPreviewError('');void previewRef.current?.play().catch(()=>setPreviewError('Voice preview unavailable. Try again.'))}}><Volume2 size={15}/>{previewing?'Stop preview':'Preview voice'}</Button><audio ref={previewRef} preload="none" src={'/voices/'+language+'-'+tutorVoice+'.mp3'} onPlay={()=>setPreviewing(true)} onPause={()=>setPreviewing(false)} onEnded={()=>setPreviewing(false)} onError={()=>{setPreviewing(false);setPreviewError('Voice preview unavailable. Try again.')}}/></div>
-    {previewError&&<p className="alert-text" role="alert">{previewError}</p>}
-    {!authorized?<div className="guru-actions">
-      {!completed&&<Button disabled={disabled||previewing} onClick={onPractice}>{practiceLabel}<ArrowRight size={16}/></Button>}
-      <Button variant="outline" disabled={disabled||previewing} onClick={authenticated?()=>window.location.reload():onSignIn}>{authenticated?'Reconnect to Guru':'Sign in for voice guidance'}</Button>
-      <span className="small-note">{authenticated?'Practice locally while account sync reconnects.':'Try without an account. Guest progress stays on this device; sign in for personalized voice guidance and account history.'}</span>
-    </div>:<>
-      <div className="guru-actions">
-        <Button disabled={busy||draft||completed} onClick={()=>{onGuidedChange(true);void ask('guide')}}><Volume2 size={18}/>{loading?'Guru is preparing guidance':guided?'Listen to Guru':hadPractice?'Resume guided riyaz':'Begin guided riyaz'}</Button>
-        {guided&&<Button variant="ghost" disabled={busy} onClick={()=>onGuidedChange(false)}>Pause guidance</Button>}
-        {evidence!=null&&<Button variant="outline" disabled={busy||draft} onClick={()=>void ask('review')}><Volume2 size={16}/>Hear correction</Button>}
-        {!recording&&<Button variant="outline" disabled={busy||draft} onClick={()=>void record()}><Mic size={17}/>{askingPermission?'Requesting access':'Ask aloud'}</Button>}
-        <Button variant="ghost" disabled={busy||!!clip} onClick={()=>setTyping(t=>!t)}><Keyboard size={16}/>{typing?'Hide text input':'Type a question'}</Button>
-      </div>
+    </div>
+    {authorized&&<>
       {(recording||clip||typing)&&<div className="voice-compose">
         {recording?<div className="flex flex-wrap items-center gap-2" role="status"><span className="small-note">{recordingPurpose==='goal'?'Listening to your goal, up to 18 seconds.':'Listening to your question, up to 18 seconds.'}</span><Button onClick={()=>{stopMode.current='send';recorder.current?.stop()}}><Send size={15}/>{recordingPurpose==='goal'?'Stop and transcribe':'Stop and ask'}</Button><Button variant="ghost" onClick={()=>{stopMode.current='discard';recorder.current?.stop()}}><X size={15}/>Cancel</Button></div>:clip?<div className="flex flex-wrap items-center gap-2"><span className="small-note">{Math.max(1,Math.round(clip.durationMs/1000))}s recorded</span><Button disabled={busy} onClick={()=>void ask(recordingPurpose)}><Send size={15}/>{recordingPurpose==='goal'?'Transcribe goal':'Ask Guru'}</Button><Button variant="ghost" disabled={busy} onClick={()=>setClip(null)}>Discard</Button></div>:<>
         <label htmlFor="guru-question" className="sr-only">Ask a practice question</label>
         <textarea id="guru-question" value={question} onChange={e=>setQuestion(e.target.value.slice(0,2000))} disabled={busy} rows={2} placeholder="What should I focus on in my next attempt?"/>
         <div className="voice-actions"><span className="small-note">Ask in your own language.</span>{question.trim()&&<Button variant="ghost" disabled={busy} onClick={()=>setQuestion('')}>Discard</Button>}<Button disabled={busy||!question.trim()} onClick={()=>void ask()}><Send size={15}/>Ask Guru</Button></div></>}
       </div>}
-      <p className="small-note mt-2">{completed?'The foundation lesson is complete.':guided?'Guided mode is on. Guru will respond after each completed attempt.':'Start guided mode to hear instruction and a correction after each attempt. You can pause it at any time.'} Singing stays on this device.</p>
+      {guided&&<p className="small-note mt-2">Guru will guide you after each measured attempt.</p>}
       {loading&&<p className="small-note mt-3" role="status">Guru is preparing your response.</p>}
-      {error&&<p className="alert-text" role="alert">{error==='quota'?'Sarvam credits are exhausted. Check Indus before retrying.':error}</p>}
+      {error&&<p className="alert-text" role="alert">{error==='quota'?'Voice credits are exhausted. You can continue with local practice.':error==='daily quota reached'?"Today's voice guidance limit has been reached. You can continue practising locally.":error==='rate_limit'?'Guru voice is busy. Please try again in a moment.':error==='unavailable'||error==='bad_response'||error==='rejected'?'Guru voice is temporarily unavailable. Try again, or continue your practice locally.':error}</p>}
       {answer&&<div className="voice-response" aria-live="polite">
         <p className="question">{answer.intent==='question'?'You asked: '+answer.question:answer.intent==='guide'?'Before you practise':'Your last attempt'}</p>
         <p className="answer" lang={language}>{answer.feedback}</p>

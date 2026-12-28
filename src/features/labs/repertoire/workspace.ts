@@ -26,22 +26,38 @@ export const blank={
   notes:{title:'',description:'',songId:null,pinned:false,archived:false},
 } satisfies Inputs;
 
-const a='00000000-0000-4000-8000-000000000001';
-const b='00000000-0000-4000-8000-000000000002';
-const c='00000000-0000-4000-8000-000000000003';
-const d='00000000-0000-4000-8000-000000000004';
-const e='00000000-0000-4000-8000-000000000005';
-const f='00000000-0000-4000-8000-000000000006';
+function sampleId(index:number){return '00000000-0000-4000-8000-'+String(index).padStart(12,'0')}
+function eventDate(offset:number){const date=new Date();date.setDate(date.getDate()+offset);return localDate(date)}
+export function localDate(date=new Date()){return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')}
 export function sampleWorkspace():Workspace {
-  const eventDate=new Date(Date.now()+7*86_400_000).toISOString().slice(0,10);
+  const s=sampleId;
   return {
     songs:[
-      {...blank.songs,id:a,title:'Morning light study',language:'Gujarati',raag:'Bilawal',taal:'Teentaal',tempo:72,scale:'C',lyrics:'Original practice annotation: establish Sa, sing gently and leave space to listen between phrases.'},
-      {...blank.songs,id:b,title:'Quiet evening study',language:'Hindi',raag:'Yaman',taal:'Keharwa',tempo:64,scale:'D',lyrics:'Original practice annotation: focus on a comfortable, consistent tone. Repeat each phrase slowly.'},
-      {...blank.songs,id:c,title:'Breath and rhythm study',language:'English',taal:'Dadra',tempo:80,lyrics:'Original practice annotation: count the beat cycle and pause to breathe.'},
+      {...blank.songs,id:s(1),title:'Morning light study',language:'Gujarati',raag:'Bilawal',taal:'Teentaal',tempo:72,scale:'C',singer:'Solo practice',lyrics:'સાધનાની શરૂઆત\n\nશાંત મનથી સા નો સ્વર સાંભળો. એક જ સ્વર પર શ્વાસ અને અવાજ સ્થિર રાખો.\n\nOriginal study: establish Sa, sustain gently and rest between attempts.'},
+      {...blank.songs,id:s(2),title:'Quiet evening study',language:'Hindi',raag:'Yaman',taal:'Keharwa',tempo:64,scale:'D',singer:'Solo practice',lyrics:'शाम का अभ्यास\n\nधीरे स्वर लगाएँ। हर स्वर के बाद ध्यान से सुनें और फिर दोहराएँ।\n\nOriginal study: practise a comfortable tone with unhurried phrases.'},
+      {...blank.songs,id:s(3),title:'Breath and rhythm study',language:'English',taal:'Dadra',tempo:80,scale:'A',singer:'Solo practice',lyrics:'Count a six-beat cycle in two groups of three.\n\nMark the first beat, sing a comfortable vowel for three beats, then rest for the remaining beats. Repeat without rushing.'},
+      {...blank.songs,id:s(7),title:'Three-swar palta',language:'Hindi',raag:'Bilawal',tempo:60,scale:'C',singer:'Foundation practice',lyrics:'मूल पलटा अभ्यास\n\nसा रे ग | रे ग म | ग म प\n\nप्रत्येक समूह को धीरे गाएँ। स्वरों के बीच साफ़ बदलाव रखें।'},
+      {...blank.songs,id:s(8),title:'Steady pulse',language:'Gujarati',taal:'Teentaal',tempo:88,scale:'D',singer:'Foundation practice',lyrics:'લયનો અભ્યાસ\n\nચાર સમાન માત્રા ગણો. પહેલા તાલ પર સ્પષ્ટ તાળી આપો અને આગળની માત્રાઓ સમાન રાખો.'},
+      {...blank.songs,id:s(9),title:'Open vowel warm-up',language:'English',tempo:55,scale:'A',singer:'Solo practice',lyrics:'Find a comfortable pitch. Sing a soft open vowel for four seconds, listen, then take a breath. Stop if your voice feels tired.'},
+      {...blank.songs,id:s(10),title:'Sa and upper Sa',language:'Hindi',raag:'Bilawal',tempo:60,scale:'C',singer:'Foundation practice',lyrics:'सा और तार सा\n\nपहले अपने सहज सा का अभ्यास करें। ऊँचे स्वर में ज़ोर न लगाएँ। केवल आरामदायक सीमा तक जाएँ।'},
+      {...blank.songs,id:s(11),title:'Two-part rhythm cue',language:'English',taal:'Keharwa',tempo:96,scale:'D',singer:'Ensemble practice',lyrics:'Count four beats aloud, then repeat the same four beats silently.\n\nA practice partner can tap the next group; keep the beat spacing even.'},
     ],
-    collections:[{id:d,title:'Foundation riyaz',description:'A sample collection of gentle warm-ups and timing exercises.',songIds:[a,b,c]}],
-    events:[{id:e,title:'Studio rehearsal',date:eventDate,venue:'Practice room (sample)',description:'Sample private rehearsal. Warm up first, then work through the setlist.',songIds:[a,c]}],
-    notes:[{id:f,title:'Warm-up reminder',description:'Start with a comfortable Sa. Listen to a reference, then take an unhurried breath before practice.',songId:a,pinned:true,archived:false}],
+    collections:[
+      {id:s(4),title:'Foundation riyaz',description:'Gentle warm-ups and core swar exercises for everyday practice.',songIds:[s(9),s(1),s(7),s(10)]},
+      {id:s(12),title:'Laya practice',description:'Pulse drills followed by six-beat and eight-beat counting.',songIds:[s(8),s(3),s(11)]},
+      {id:s(13),title:'Evening rehearsal',description:'A short programme to practise before the next studio session.',songIds:[s(2),s(3),s(11),s(9)]},
+    ],
+    events:[
+      {id:s(5),title:'Studio rehearsal',date:eventDate(7),venue:'Practice room (sample)',description:'Sample private rehearsal. Warm up first, then work through the setlist.',songIds:[s(1),s(3),s(11)]},
+      {id:s(14),title:'Foundation workshop',date:eventDate(14),venue:'Classroom (sample)',description:'Practise moving between three adjacent swars and counting a steady pulse.',songIds:[s(9),s(7),s(8)]},
+      {id:s(15),title:'Evening listening circle',date:eventDate(21),venue:'Music room (sample)',description:'A relaxed practice session with space for listening and individual feedback.',songIds:[s(2),s(10),s(3)]},
+    ],
+    notes:[
+      {id:s(6),title:'Warm-up reminder',description:'Start with a comfortable Sa. Listen to a reference, then take an unhurried breath before practice.',songId:s(1),pinned:true,archived:false},
+      {id:s(16),title:'Next rehearsal checklist',description:'Bring the ordered setlist.\nCheck the starting tonic.\nWarm up for five minutes.\nLeave time to repeat a difficult part.',songId:s(11),pinned:true,archived:false},
+      {id:s(17),title:'Palta practice goal',description:'Practise three-swar groups at 60 BPM. Keep Re and Ga clearly separated and repeat slowly if either drifts.',songId:s(7),pinned:false,archived:false},
+      {id:s(18),title:'Rhythm observation',description:'Count out loud before tapping. Notice whether the last beat feels rushed. Keep the next cycle equally spaced.',songId:s(8),pinned:false,archived:false},
+      {id:s(19),title:'Previous warm-up plan',description:'An example archived note from an earlier practice session.',songId:null,pinned:false,archived:true},
+    ],
   };
 }

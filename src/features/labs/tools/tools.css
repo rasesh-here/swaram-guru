@@ -110,3 +110,80 @@
   .labs-black-key small,.labs-white-key small { font-size:8px; }
   .labs-piano-foot .labs-control { flex-basis:100%; margin-top:0; }
 }
+
+/* Compact studio surfaces use the same workspace tokens as the Core shell. */
+.labs-tools-heading { align-items:center; margin:0 0 20px; padding-bottom:16px; border-bottom:1px solid var(--line); }
+.labs-tools-heading h1 { font-size:clamp(24px,3vw,30px); font-weight:650; letter-spacing:-.035em; margin:0 0 5px; }
+.labs-tool-card { padding:16px; border-radius:10px; }
+.labs-rack-head { margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+.labs-rack-head h2 { font-size:17px; font-weight:650; letter-spacing:-.025em; }
+.labs-rack-head .labs-rack-kicker { display:none; }
+.labs-racks { gap:16px; }
+.labs-racks > div { min-width:0; }
+.labs-racks > div[hidden] { display:none; }
+.labs-racks[data-studio=true] .labs-piano-slot { grid-column:1 / -1; }
+.labs-studio-toolbar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom:18px; }
+.labs-rack-status { display:flex; flex-wrap:wrap; gap:6px; }
+.labs-rack-status button { display:flex; align-items:center; gap:6px; color:var(--quiet); font-size:12px; padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:var(--surface); }
+.labs-rack-status button[data-active=true] { background:var(--accent-soft); color:var(--accent-ink); }
+.labs-segments { display:flex; flex-wrap:wrap; align-items:center; gap:3px; padding:3px; background:var(--surface-muted); border:1px solid var(--line); border-radius:7px; }
+.labs-segments button { display:flex; flex:1 1 auto; align-items:center; justify-content:center; gap:6px; padding:7px 9px; font-size:12px; font-weight:600; color:var(--quiet); border-radius:5px; }
+.labs-segments button[aria-pressed=true] { background:var(--primary); color:var(--primary-ink); }
+.labs-segments button:disabled { opacity:.5; cursor:not-allowed; }
+.labs-rack-tabs { flex:0 1 auto; }
+.labs-drone-face,.labs-tempo-face,.labs-piano-board,.labs-meter { border-radius:8px; }
+.labs-lens-settings { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:16px; }
+.labs-lens-setting { display:grid; align-content:start; gap:10px; }
+.labs-lens-setting h2 { font-size:13px; font-weight:650; margin:0; }
+.labs-lens-setting p { font-size:12px; color:var(--quiet); line-height:1.5; margin:0; }
+.labs-lens-display { grid-template-columns:minmax(0,2fr) minmax(0,1fr); align-items:start; }
+.labs-lens-analysis { display:grid; gap:14px; }
+.labs-lens-analysis .labs-tool-card { padding:14px; }
+.labs-lens-analysis .labs-lens-setting h2 { border-bottom:1px solid var(--line); padding-bottom:8px; }
+.labs-dial { display:block; width:min(230px,100%); margin:0 auto 4px; }
+.labs-pitch-readout { min-height:90px; }
+.labs-pitch-readout strong { font-size:clamp(26px,5vw,42px); }
+.labs-signal-meter { display:block; height:10px; width:100%; accent-color:var(--accent); }
+.labs-chroma { display:grid; gap:3px; font-size:11px; color:var(--quiet); }
+.labs-chroma > div { display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; gap:8px; }
+.labs-chroma-rail { display:block; height:6px; border-radius:4px; background:var(--surface-muted); overflow:hidden; }
+.labs-chroma-rail i { display:block; height:100%; border-radius:4px; background:var(--accent); }
+.labs-candidate-list { list-style:none; margin:0; padding:0; display:grid; gap:5px; }
+.labs-candidate-list li { padding:6px 8px; border-radius:5px; background:var(--surface-muted); color:var(--ink); font-size:12px; font-weight:650; }
+.labs-lens-setting .labs-analysis-empty { padding:9px; border-radius:6px; background:var(--surface-muted); }
+.labs-lens-setting .labs-analysis-note { font-size:11px; }
+.labs-history { margin-top:16px; }
+.labs-note-history { display:grid; grid-template-columns:repeat(auto-fill,minmax(108px,1fr)); list-style:none; padding:0; margin:14px 0 0; gap:7px; }
+.labs-note-history li { display:grid; gap:2px; padding:8px; border:1px solid var(--line); border-radius:6px; font-size:11px; color:var(--quiet); font-variant-numeric:tabular-nums; }
+.labs-note-history strong { color:var(--ink); font-size:14px; }
+.labs-keyboard-scroll { overflow-x:auto; padding:2px; scrollbar-width:thin; }
+.labs-keyboard-scroll[data-all=true] .labs-keyboard { min-width:640px; }
+.labs-keyboard[data-octaves="3"] .labs-black-key { width:2.8%; }
+.labs-keyboard[data-octaves="1"] .labs-black-key { width:8.4%; }
+.labs-keyboard { height:clamp(145px,20vw,200px); min-height:145px; }
+.labs-piano-options { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:12px; }
+.labs-piano-options label { display:flex; align-items:center; gap:5px; color:var(--quiet); font-size:12px; font-weight:600; }
+.labs-piano-options input { accent-color:var(--primary); }
+.labs-piano-foot .labs-tool-note { flex-basis:100%; margin-top:0; }
+@media(max-width:1150px) {
+  .labs-racks[data-studio=true],.labs-lens-display { grid-template-columns:minmax(0,1fr); }
+  .labs-lens-analysis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .labs-lens-analysis > :last-child { grid-column:1 / -1; }
+}
+@media(max-width:600px) {
+  .labs-lens-settings,.labs-lens-analysis { grid-template-columns:minmax(0,1fr); }
+  .labs-rack-tabs,.labs-rack-status { width:100%; }
+  .labs-rack-status button { flex:1; justify-content:center; }
+  .labs-pitch-readout { min-height:80px; }
+}
+
+.labs-rack-head > div:first-child { flex:1; min-width:0; }
+.labs-racks[data-studio=true] > div:not([hidden]) > .labs-tool-card { height:100%; }
+.labs-signal-meter { appearance:none; border:0; border-radius:8px; overflow:hidden; background:var(--surface-muted); }
+.labs-signal-meter::-webkit-progress-bar { background:var(--surface-muted); }
+.labs-signal-meter::-webkit-progress-value { background:var(--accent); border-radius:8px; }
+.labs-signal-meter::-moz-progress-bar { background:var(--accent); border-radius:8px; }
+@media(max-width:600px) {
+  .labs-rack-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .labs-rack-head > div:first-child { flex-basis:100%; }
+}

@@ -43,3 +43,21 @@ const hi:Copy={
   invalid:'यह प्रयास मापा नहीं जा सका। फिर कोशिश करें।',
 };
 export function lessonUi(language:Language){return language==='gu-IN'?gu:language==='hi-IN'?hi:en}
+
+export function microphoneUi(language:Language){
+ if(language==='gu-IN')return {
+  input:'માઇક્રોફોન',defaultInput:'ડિફૉલ્ટ માઇક્રોફોન',level:'અવાજનું સ્તર',pitch:'સ્વર પકડાયો',sound:'અવાજ મળ્યો',quiet:'અવાજ બહુ ધીમો છે',
+  begin:'ત્રણ સેકન્ડની ગણતરી પછી આરામથી એક જ સા ગાઓ અને સમય પૂરો થાય ત્યાં સુધી ચાલુ રાખો.',
+  change:'અવાજનું સ્તર ઓછું હોય તો બીજો માઇક્રોફોન પસંદ કરો.',
+  weak:'માઇક્રોફોનમાં અવાજ ખૂબ ધીમો મળ્યો.',unsteady:'અવાજ મળ્યો, પરંતુ પૂરતો સમય સ્વર સ્થિર રહ્યો નહીં.',
+  coverage:'વિશ્વસનીય સ્વર',help:'ગણતરી પૂરી થયા પછી સામાન્ય અવાજમાં ચાર સેકન્ડ સુધી એક જ સ્વર ગાઓ. અવાજનું સ્તર ઓછું હોય તો ઉપરથી બીજો માઇક્રોફોન પસંદ કરો અથવા Windows માં ઇનપુટ વોલ્યુમ તપાસો.',
+ };
+ if(language==='hi-IN')return {
+  input:'माइक्रोफ़ोन',defaultInput:'डिफ़ॉल्ट माइक्रोफ़ोन',level:'आवाज़ का स्तर',pitch:'स्वर मिला',sound:'आवाज़ मिली',quiet:'बहुत धीमी आवाज़',
+  begin:'तीन सेकंड की गिनती के बाद आराम से एक सा गाएँ और समय पूरा होने तक जारी रखें।',
+  change:'आवाज़ का स्तर कम हो तो दूसरा माइक्रोफ़ोन चुनें।',
+  weak:'माइक्रोफ़ोन में आवाज़ बहुत धीमी थी।',unsteady:'आवाज़ मिली, लेकिन स्थिर स्वर पर्याप्त देर तक नहीं मिला।',
+  coverage:'विश्वसनीय स्वर',help:'गिनती पूरी होने के बाद सामान्य आवाज़ में चार सेकंड तक एक ही स्वर गाएँ। आवाज़ का स्तर कम हो तो ऊपर दूसरा माइक्रोफ़ोन चुनें या Windows का इनपुट वॉल्यूम जाँचें।',
+ };
+ return {input:'Microphone input',defaultInput:'Default microphone',level:'Input level',pitch:'Pitch detected',sound:'Sound detected',quiet:'Very quiet',begin:'Sing one comfortable Sa after the 3-second countdown, until the timer ends.',change:'Choose another microphone if the input is too quiet.',weak:'Microphone signal was very quiet',unsteady:'Sound reached the microphone, but a steady note was not detected long enough.',coverage:'Reliable voice',help:'Try your normal singing volume after the countdown and sustain a single note for the full four seconds. If the input level stays low, select another microphone above or check Windows input volume.'};
+}

@@ -1,7 +1,9 @@
-# Swaram Labs | Swaram Guru
+# Swaram Labs
 
 Swaram Labs is a music workspace with repertoire, rehearsals and practice tools. Swaram Guru is its multilingual learning companion for students who need guidance between lessons.
-Learn a New Skill track, Sarvam Year-End Hackathon. This fresh repository started Dec 25, 2026.
+Learn a New Skill track, Sarvam Year-End Hackathon. The new Swaram Guru learning experience is the hackathon contribution. The workspace design and studio tools build upon the private Swaram Core project. This repository started Dec 25, 2026 and retains its original public URL for the submission.
+
+Live demo: https://swaramlabs.raseshradadiya.com (Vercel Hobby, isolated Neon PostgreSQL). Guests can use all local instruments; signup enables private workspace and limited Guru voice.
 
 ## Quick start
 
@@ -28,7 +30,7 @@ With the API and frontend running:
 5. Get one passing attempt, reload, then confirm the one-of-two streak, current exercise and recent practice history are retained. A second pass advances. Complete the pitch, laya, sargam alankar and three-swar palta foundation, or deliberately restart it to reset the streak. The scale drills use two seconds per swar and equal-tempered reference tones; follow the visual cue and inspect the note-by-note result. Repeat on mobile when possible.
 
 6. Confirm a typed learning goal or dictate it with Saaras; the transcript stays a draft until confirmed. Repeat a comparable valid exercise and review the saved progress and proposed next lesson. The model may only choose eligible reviewed exercises; local measurements gate advancement.
-7. Open Songs, Collections, Events and Notes; verify the fictional sample workspace, create a private entry and an ordered setlist, then reload. Open Practice tools for Pitch Lens, a synthesized tanpura reference, metronome and piano.
+7. Open Songs, Collections, Events and Notes; verify the fictional sample workspace, create a private entry and an ordered setlist, then reload. Open Sound Studio for tanpura, metronome and piano, or PitchLens for measured pitch history and compatible scales. Open a song or setlist and choose Print / save PDF to make a stage sheet locally.
 
 Browser-recorded speech is decoded locally and normalized to mono 16 kHz PCM WAV before Saaras. The live voice step consumes Sarvam credits and requires your server-side key. No singing audio is uploaded. A failed or incomplete live response is not a successful verification.
 
@@ -54,7 +56,7 @@ Before pushing: run pnpm check, pnpm test and pnpm build. Commit only project co
 Copy .env.example to .env.local and set SARVAM_API_KEY privately for real voice
 calls. Do not commit it or place it in VITE_ variables. Restart the API after
 changing settings. DATABASE_URL is optional locally; PGlite is the embedded
-Postgres development engine. Cloud hosting is not yet provisioned. The optional production Node server and Worker both keep public signup disabled unless ALLOW_PUBLIC_SIGN_UP=true is explicitly set. See SERVER.md for the review checklist.
+Postgres development engine. The public demo uses the same Hono API on Vercel Node functions with an isolated Neon database. The optional production Node server and Worker both keep public signup disabled unless ALLOW_PUBLIC_SIGN_UP=true is explicitly set. See SERVER.md for the review checklist.
 
 ## UI feedback
 

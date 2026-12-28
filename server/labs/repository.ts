@@ -21,22 +21,20 @@ export function createLabsRepository<T extends PgQueryResultHKT>(db:PgDatabase<T
       const created=await tx.insert(labsWorkspace).values({userId}).onConflictDoNothing().returning({userId:labsWorkspace.userId});
       if(!created.length)return;
       const data=sampleWorkspace(),songIds=new Map<string,string>();
-      for(const song of data.songs){
-        const id=crypto.randomUUID();
-        songIds.set(song.id,id);
-        await tx.insert(labsSong).values({...song,id,userId});
-      }
-      for(const {songIds:links,...collection} of data.collections){
-        const id=crypto.randomUUID();
-        await tx.insert(labsCollection).values({...collection,id,userId});
-        await tx.insert(labsCollectionSong).values(links.map((songId,position)=>({collectionId:id,userId,songId:songIds.get(songId)!,position})));
-      }
-      for(const {songIds:links,...event} of data.events){
-        const id=crypto.randomUUID();
-        await tx.insert(labsEvent).values({...event,id,userId});
-        await tx.insert(labsEventSong).values(links.map((songId,position)=>({eventId:id,userId,songId:songIds.get(songId)!,position})));
-      }
-      for(const note of data.notes)await tx.insert(labsNote).values({...note,id:crypto.randomUUID(),userId,songId:note.songId?songIds.get(note.songId)!:null});
+      const songs=data.songs.map(song=>{
+        const id=crypto.randomUUID();songIds.set(song.id,id);return {...song,id,userId};
+      });
+      const collections=data.collections.map(({songIds:links,...collection})=>({record:{...collection,id:crypto.randomUUID(),userId},links}));
+      const events=data.events.map(({songIds:links,...event})=>({record:{...event,id:crypto.randomUUID(),userId},links}));
+      const collectionLinks=collections.flatMap(({record,links})=>links.map((songId,position)=>({collectionId:record.id,userId,songId:songIds.get(songId)!,position})));
+      const eventLinks=events.flatMap(({record,links})=>links.map((songId,position)=>({eventId:record.id,userId,songId:songIds.get(songId)!,position})));
+      const notes=data.notes.map(note=>({...note,id:crypto.randomUUID(),userId,songId:note.songId?songIds.get(note.songId)!:null}));
+      if(songs.length)await tx.insert(labsSong).values(songs);
+      if(collections.length)await tx.insert(labsCollection).values(collections.map(({record})=>record));
+      if(collectionLinks.length)await tx.insert(labsCollectionSong).values(collectionLinks);
+      if(events.length)await tx.insert(labsEvent).values(events.map(({record})=>record));
+      if(eventLinks.length)await tx.insert(labsEventSong).values(eventLinks);
+      if(notes.length)await tx.insert(labsNote).values(notes);
     });
   }
   async function snapshot(userId:string):Promise<Workspace>{

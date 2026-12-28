@@ -6,7 +6,7 @@ import {migrate} from 'drizzle-orm/pglite/migrator';
 import {schema,user} from '../server/db/schema.ts';
 import {createLabsRepository} from '../server/labs/repository.ts';
 import {createLabsRoutes} from '../server/labs/routes.ts';
-import {blank,sampleWorkspace} from '../src/features/labs/repertoire/workspace.ts';
+import {blank,forms,sampleWorkspace} from '../src/features/labs/repertoire/workspace.ts';
 
 test('Independent Labs samples, CRUD, linked setlist order and account isolation',async()=>{
  const client=new PGlite(),db=drizzle(client,{schema});
@@ -15,10 +15,10 @@ test('Independent Labs samples, CRUD, linked setlist order and account isolation
   await db.insert(user).values([{id:'labs-a',name:'Demo A',email:'lab-a@example.test'},{id:'labs-b',name:'Demo B',email:'lab-b@example.test'}]);
   const repo=createLabsRepository(db);
   const guest=sampleWorkspace(),a=await repo.get('labs-a'),b=await repo.get('labs-b');
-  assert.equal(guest.songs.length,3);
-  assert.equal(a.songs.length,3);assert.equal(b.songs.length,3);
+  assert.ok(guest.songs.length>=8);
+  assert.equal(a.songs.length,guest.songs.length);assert.equal(b.songs.length,guest.songs.length);
   assert.notEqual(a.songs[0]!.id,b.songs[0]!.id);assert.notEqual(a.songs[0]!.id,guest.songs[0]!.id);
-  assert.equal((await repo.get('labs-a')).songs.length,3);
+  assert.equal((await repo.get('labs-a')).songs.length,guest.songs.length);
   let next=await repo.save('labs-a','songs',null,{...blank.songs,title:'Original exercise',tempo:96});
   const id=next.songs.find(song=>song.title==='Original exercise')!.id;
   next=await repo.save('labs-a','songs',id,{...blank.songs,title:'Original edited study',tempo:80});
@@ -48,7 +48,7 @@ test('Independent Labs samples, CRUD, linked setlist order and account isolation
   assert.deepEqual(next.events.find(row=>row.id===event.id)?.songIds,[]);
   assert.equal(next.notes.find(row=>row.id===note.id)?.songId,null);
   await repo.remove('labs-a','collections',coll.id);await repo.remove('labs-a','events',event.id);await repo.remove('labs-a','notes',note.id);
-  next=await repo.get('labs-a');assert.equal(next.collections.length,1);assert.equal(next.events.length,1);assert.equal(next.notes.length,1);
+  next=await repo.get('labs-a');assert.equal(next.collections.length,guest.collections.length);assert.equal(next.events.length,guest.events.length);assert.equal(next.notes.length,guest.notes.length);
   for(const song of next.songs)await repo.remove('labs-a','songs',song.id);
   assert.equal((await repo.get('labs-a')).songs.length,0,'deleted demo content never re-seeded');
 
@@ -61,4 +61,24 @@ test('Independent Labs samples, CRUD, linked setlist order and account isolation
   assert.equal((await app.request('/songs',{method:'POST',headers:auth,body:JSON.stringify({...blank.songs,title:'Route-created sample'})})).status,201);
   const response=await app.request('/songs/'+b.songs[0]!.id,{method:'DELETE',headers:auth});assert.equal(response.status,404);
  }finally{await client.close()}
+});
+
+test('Fictional sample library validates all links and native-script records',()=>{
+ const sample=sampleWorkspace(),ids=new Set(sample.songs.map(song=>song.id));
+ for(const song of sample.songs){
+  const {id,...fields}=song;assert.ok(id);assert.ok(forms.songs.safeParse(fields).success);
+ }
+ for(const collection of sample.collections){
+  const {id,...fields}=collection;assert.ok(id);assert.ok(forms.collections.safeParse(fields).success);assert.ok(collection.songIds.every(songId=>ids.has(songId)));
+ }
+ for(const event of sample.events){
+  const {id,...fields}=event;assert.ok(id);assert.ok(forms.events.safeParse(fields).success);assert.ok(event.songIds.every(songId=>ids.has(songId)));
+ }
+ for(const note of sample.notes){
+  const {id,...fields}=note;assert.ok(id);assert.ok(forms.notes.safeParse(fields).success);assert.ok(note.songId===null||ids.has(note.songId));
+ }
+ assert.ok(sample.notes.some(note=>note.pinned));
+ assert.ok(sample.notes.some(note=>note.archived));
+ assert.ok(sample.songs.some(song=>song.language==='Gujarati'&&/\p{Script=Gujarati}/u.test(song.lyrics)));
+ assert.ok(sample.songs.some(song=>song.language==='Hindi'&&/\p{Script=Devanagari}/u.test(song.lyrics)));
 });

@@ -1,5 +1,5 @@
 {
-  "name": "swaram-guru",
+  "name": "swaram-labs",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -19,7 +19,6 @@
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
-    "@fontsource-variable/newsreader": "5.3.1",
     "@fontsource/noto-sans-devanagari": "5.3.2",
     "@fontsource/noto-sans-gujarati": "5.3.1",
     "@hono/node-server": "2.1.13",

@@ -6,7 +6,7 @@ export function estimatePitch(samples:Float32Array,sampleRate:number):PitchEstim
   const n=Math.floor(samples.length/step), rate=sampleRate/step;
   let mean=0;for(let i=0;i<n;i++)mean+=samples[i*step];mean/=n;
   let energy=0;for(let i=0;i<n;i++){const s=samples[i*step]-mean;energy+=s*s;}
-  if(!Number.isFinite(energy)||Math.sqrt(energy/n)<0.008)return null;
+  if(!Number.isFinite(energy)||Math.sqrt(energy/n)<0.0018)return null;
   const lowLag=Math.max(2,Math.floor(rate/1000)), highLag=Math.min(Math.floor(rate/50),Math.floor(n/2));
   if(highLag<=lowLag)return null;
   const d=new Float64Array(highLag+1);const width=n-highLag;
@@ -17,7 +17,7 @@ export function estimatePitch(samples:Float32Array,sampleRate:number):PitchEstim
   }
   let best=-1;
   for(let lag=lowLag;lag<highLag;lag++){
-    if(d[lag]<0.15){while(lag+1<=highLag&&d[lag+1]<d[lag])lag++;best=lag;break;}
+    if(d[lag]<0.22){while(lag+1<=highLag&&d[lag+1]<d[lag])lag++;best=lag;break;}
   }
   if(best<0)return null;
   let refined=best;
