@@ -30,6 +30,7 @@ export function setPageMeta(page:PageInfo){
  meta('og:title',page.title,true);meta('og:description',page.description,true);
  meta('og:image',new URL('/og.png',location.origin).href,true);meta('og:url',new URL(page.path,location.origin).href,true);
  if(page.id==='not-found'||page.id==='thanks'||location.hostname==='localhost'||location.hostname==='127.0.0.1')meta('robots','noindex, follow');
+ else meta('robots','index, follow');
  let canonical=document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
  if(!canonical){canonical=document.createElement('link');canonical.rel='canonical';document.head.append(canonical)}
  canonical.href=new URL(page.path,location.origin).href;

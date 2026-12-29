@@ -58,7 +58,7 @@ function quantile(values: readonly Weighted[], p: number): number {
   }
   return sorted.at(-1)!.value;
 }
-function weightedFrames(w: CaptureWindow,minCoverage=MIN_COVERAGE): { frames: Weighted[]; coverage: number } | Retry {
+function weightedFrames(w: CaptureWindow,minCoverage=MIN_COVERAGE,minFrames=8,minConfidence=MIN_CONFIDENCE): { frames: Weighted[]; coverage: number; longestRunMs:number } | Retry {
   const duration = w.endMs - w.startMs;
   if (!Number.isFinite(w.startMs) || !Number.isFinite(w.endMs) || duration < 1500 || duration > 30000 || w.observations.length > 10000) {
     return { status: 'retry', reason: 'invalid_input' };
@@ -66,29 +66,40 @@ function weightedFrames(w: CaptureWindow,minCoverage=MIN_COVERAGE): { frames: We
   // Keep invalid/low-confidence entries present so they can interrupt a preceding valid frame.
   const observations = [...w.observations].filter(o => Number.isFinite(o.timestampMs) && o.timestampMs >= w.startMs && o.timestampMs < w.endMs).sort((a,b) => a.timestampMs - b.timestampMs);
   const frames: Weighted[] = [];
+  let run=0,longestRunMs=0,previousEnd=-1;
   for (let i = 0; i < observations.length; i++) {
     const child = observations[i];
     const next = observations[i+1]?.timestampMs ?? w.endMs;
     const weight = Math.max(0, Math.min(MAX_FRAME_HOLD_MS, next - child.timestampMs));
-    if (weight > 0 && isValidHz(child.freqHz) && Number.isFinite(child.confidence) && child.confidence >= MIN_CONFIDENCE && child.confidence <= 1) {
+    if (weight > 0 && isValidHz(child.freqHz) && Number.isFinite(child.confidence) && child.confidence >= minConfidence && child.confidence <= 1) {
       frames.push({ value: child.freqHz, weight });
+      run=previousEnd===child.timestampMs?run+weight:weight;
+      longestRunMs=Math.max(longestRunMs,run);previousEnd=child.timestampMs+weight;
+    }else{
+      run=0;previousEnd=-1;
     }
   }
   const coverage = frames.reduce((a,b) => a + b.weight, 0) / duration;
-  if (coverage < minCoverage || frames.length < 8) {
+  if (coverage < minCoverage || frames.length < minFrames) {
     return { status: 'retry', reason: 'insufficient_signal', coverage: round(coverage, 3) };
   }
-  return { frames, coverage };
+  return { frames, coverage, longestRunMs };
 }
 export function calibrateSa(w: CaptureWindow): SaCalibration | Retry {
-  // A tonic needs two reliable seconds in a four-second beginner window.
-  // Actual exercises keep the stricter coverage and pitch accuracy rules.
-  const out = weightedFrames(w,0.5);
-  if ('status' in out) return out;
+  // A tonic is a reference frequency, not a sustained-voice grade. Prefer
+  // two voiced seconds, but a shorter stable, high-confidence section can
+  // identify the reference without weakening the later hold exercises.
+  let out = weightedFrames(w,0.5);
+  if ('status' in out) {
+    if(out.reason!=='insufficient_signal')return out;
+    const brief=weightedFrames(w,450/(w.endMs-w.startMs),5);
+    if('status' in brief||brief.longestRunMs<150)return out;
+    out=brief;
+  }
   const saHz = quantile(out.frames, 0.5);
   const deviations = out.frames.map(f => ({ value: Math.abs(centsBetween(f.value, saHz)), weight: f.weight }));
   const spread = quantile(deviations, 0.9);
-  if (spread > 65) return { status: 'retry', reason: 'unstable_sa', coverage: round(out.coverage, 3) };
+  if (spread > (out.coverage<.5?40:65)) return { status: 'retry', reason: 'unstable_sa', coverage: round(out.coverage, 3) };
   return { status: 'measured', saHz: round(saHz, 2), coverage: round(out.coverage, 3), spreadCents: round(spread) };
 }
 export function assessHeldPitch(w: CaptureWindow, targetHz: number, toleranceCents = 25): PitchAssessment | Retry {

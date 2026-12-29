@@ -30,7 +30,7 @@ export function PitchLens() {
   const note = lens.pitch ? describePitch(lens.pitch.hz, tonic) : null;
   const live = lens.state === 'live';
   const inTune = !!note && Math.abs(note.cents) <= 10;
-  const toneLabel = note ? (inTune ? 'In tune' : note.cents < 0 ? 'Flat' : 'Sharp') : live ? 'Waiting for a clear tone' : 'Ready to listen';
+  const toneLabel = note ? (inTune ? 'In tune' : note.cents < 0 ? 'Flat' : 'Sharp') : !live ? 'Ready to listen' : lens.inputState === 'muted' ? 'Audio input temporarily muted' : lens.inputState === 'paused' ? 'Audio capture paused' : lens.inputState === 'quiet' ? 'Signal is very quiet' : lens.inputState === 'clipping' ? 'Input too loud, reduce gain' : 'Waiting for a clear tone';
   const distribution = useMemo(() => pitchDistribution(lens.frames), [lens.frames]);
   const candidates = useMemo(() => scaleCandidates(lens.frames, tonic), [lens.frames, tonic]);
   const history = useMemo(() => recentNotes(lens.frames, tonic), [lens.frames, tonic]);
@@ -38,7 +38,10 @@ export function PitchLens() {
   const timeline = lens.frames.filter(frame => frame.time > end - 10000);
   let path = '';
   let connected = false;
+  let previousTime = -Infinity;
   for (const frame of timeline) {
+    if (frame.time-previousTime > 220) connected = false;
+    previousTime = frame.time;
     if (frame.cents === null) {connected = false; continue;}
     const x = Math.max(0, Math.min(600, (frame.time - (end - 10000)) * .06));
     const y = 70 - frame.cents * 1.15;
@@ -59,6 +62,8 @@ export function PitchLens() {
           <button type="button" disabled={!lens.hasSystemCapture} aria-pressed={lens.source === 'system'} onClick={() => lens.chooseSource('system')}>System audio</button>
         </div>
         <p>{lens.source === 'mic' ? 'Listen to your microphone when you are ready.' : 'Choose a tab or screen with audio sharing enabled.'}</p>
+        {lens.source === 'mic' && <label className="labs-control">Microphone input<select value={lens.device} disabled={lens.state !== 'idle'} onChange={event => lens.chooseDevice(event.target.value)}><option value="">Default microphone</option>{lens.devices.map((device,index) => <option key={device.deviceId} value={device.deviceId}>{device.label || ('Microphone '+(index+1))}</option>)}</select></label>}
+        {lens.actualInput && <p>{lens.actualInput}</p>}
       </section>
     </div>
     <div className="labs-lens-display">
@@ -83,10 +88,11 @@ export function PitchLens() {
         <div className="labs-control-grid">
           <label className="labs-control">Note naming<select value={mode} onChange={event => setMode(event.target.value as typeof mode)}><option value="swar">Sargam</option><option value="western">Western</option></select></label>
           <label className="labs-control">Sa reference<select value={tonic} onChange={event => setTonic(Number(event.target.value))}>{TONICS.map(midi => <option key={midi} value={midi}>{pitchName(midi).slice(0,-1)} as Sa</option>)}</select></label>
-          <div className="labs-control">Signal level<progress className="labs-signal-meter" max="1" value={lens.level} aria-label="Audio signal level"/></div>
+          <div className="labs-control">Signal level<progress className="labs-signal-meter" max="1" value={lens.signal.level} aria-label="Audio signal level"/><span>{lens.signal.dbfs === null ? 'No signal' : Math.round(lens.signal.dbfs) + ' dBFS'}</span></div>
           <div className="labs-control">Pitch confidence<strong>{lens.pitch ? Math.round(lens.pitch.confidence * 100) + '%' : 'Not measured'}</strong></div>
         </div>
         {lens.error && <p className="labs-error" role="alert">{lens.error}</p>}
+        {live && lens.source === 'mic' && (lens.inputState === 'quiet' || lens.inputState === 'muted') && <p className="labs-tool-note">Try singing close to your microphone. If sustained notes fade, try a built-in or wired input; Bluetooth processing can suppress them.</p>}
       </section>
       <div className="labs-lens-analysis">
         <section className="labs-tool-card labs-lens-setting">

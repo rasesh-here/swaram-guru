@@ -62,3 +62,27 @@ test('Sa calibration accepts two stable seconds with breath gaps without lowerin
  const r=calibrateSa(w);assert.equal(r.status,'measured');if(r.status==='measured')assert.ok(r.coverage>=.5&&r.coverage<.6);
  assert.equal(assessHeldPitch(w,220).status,'retry');
 });
+
+test('brief coherent Sa establishes a reference without passing a hold exercise',()=>{
+ const w=windowFor(82.41,.98,75);
+ w.observations.forEach(o=>{if(o.timestampMs>=600){o.freqHz=0;o.confidence=0}});
+ const r=calibrateSa(w);assert.equal(r.status,'measured');if(r.status==='measured'){assert.equal(r.saHz,82.41);assert.equal(r.coverage,.15)}
+ assert.equal(assessHeldPitch(w,82.41).status,'retry');
+});
+test('brief calibration rejects isolated frames and weak confidence',()=>{
+ const scattered=windowFor(82.41,.98,75);
+ scattered.observations.forEach((o,i)=>{if(i%5!==0){o.freqHz=0;o.confidence=0}});
+ assert.equal(calibrateSa(scattered).status,'retry');
+ const weak=windowFor(82.41,.7,75);
+ weak.observations.forEach(o=>{if(o.timestampMs>=600){o.freqHz=0;o.confidence=0}});
+ assert.equal(calibrateSa(weak).status,'retry');
+});
+
+
+test('intermittent but consistent notes can set a reference; conflicting pitches cannot',()=>{
+ const w=windowFor(82.41,.81,75);
+ w.observations.forEach((o,i)=>{if(![3,4,5,11,12,25,26].includes(i)){o.freqHz=0;o.confidence=0}});
+ assert.equal(calibrateSa(w).status,'measured');
+ w.observations[25].freqHz=110;w.observations[26].freqHz=110;
+ assert.equal(calibrateSa(w).status,'retry');
+});

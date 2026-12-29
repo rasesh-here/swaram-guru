@@ -4,6 +4,8 @@ import * as Dialog from '@radix-ui/react-dialog';
 import {Eye,EyeOff,X} from 'lucide-react';
 import {Button} from './ui/button';
 import {authClient} from '../lib/auth-client';
+import {createRequestCache} from '../lib/request-cache';
+const statusCache=createRequestCache<{authConfigured?:boolean;signUpEnabled?:boolean}>(30_000,false);
 
 type Connection='checking'|'ready'|'offline';
 const unavailable='Account service is temporarily unavailable. Guest practice is still available.';
@@ -12,15 +14,16 @@ export function AuthDialog({open,onDone,onReturnFocus}:{open:boolean;onDone:()=>
  const [visible,setVisible]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false),[connection,setConnection]=useState<Connection>('checking'),[retry,setRetry]=useState(0),[signUpEnabled,setSignUpEnabled]=useState(false);
  useEffect(()=>{
   if(!open){setPassword('');setVisible(false);setError('');setSignup(false);return}
-  const controller=new AbortController();
-  setConnection('checking');
-  void fetch('/api/status',{signal:controller.signal}).then(async res=>{
-   if(!res.ok)throw Error('unavailable');
-   const data=await res.json();
-   if(!data.authConfigured)throw Error('unavailable');
-   if(!controller.signal.aborted){setSignUpEnabled(data.signUpEnabled===true);if(data.signUpEnabled!==true)setSignup(false);setConnection('ready')}
-  }).catch(()=>{if(!controller.signal.aborted)setConnection('offline')});
-  return()=>controller.abort();
+  let current=true;
+  const cached=statusCache.peek('status');
+  if(cached){setSignUpEnabled(cached.signUpEnabled===true);setConnection('ready')}else setConnection('checking');
+  void statusCache.load('status',async()=>{
+   const res=await fetch('/api/status');if(!res.ok)throw Error('unavailable');
+   const data=await res.json();if(!data.authConfigured)throw Error('unavailable');return data;
+  }).then(data=>{
+   if(current){setSignUpEnabled(data.signUpEnabled===true);if(data.signUpEnabled!==true)setSignup(false);setConnection('ready')}
+  }).catch(()=>{if(current)setConnection('offline')});
+  return()=>{current=false};
  },[open,retry]);
  async function submit(e:FormEvent){
   e.preventDefault();setError('');
@@ -48,7 +51,7 @@ export function AuthDialog({open,onDone,onReturnFocus}:{open:boolean;onDone:()=>
    <Dialog.Title className="dialog-title">{signup?'Create your account':'Welcome back'}</Dialog.Title>
    <Dialog.Description className="dialog-description">Save your private music library and practice history, and get personal voice guidance. Guest practice is always available.</Dialog.Description>
    <Dialog.Close asChild><button type="button" className="icon-btn dialog-close" disabled={busy} aria-label="Close sign-in dialog"><X size={18}/></button></Dialog.Close>
-   {connection==='offline'&&<div className="auth-connection" role="status"><p>{unavailable}{import.meta.env.DEV?' Start the API with pnpm dev:api, or run pnpm dev to start both services.':''}</p><Button variant="outline" onClick={()=>{setError('');setRetry(n=>n+1)}}>Retry connection</Button></div>}
+   {connection==='offline'&&<div className="auth-connection" role="status"><p>{unavailable}{import.meta.env.DEV?' Start the API with pnpm dev:api, or run pnpm dev to start both services.':''}</p><Button variant="outline" onClick={()=>{setError('');statusCache.clear('status');setRetry(n=>n+1)}}>Retry connection</Button></div>}
    <form onSubmit={submit} className="mt-5" noValidate>
     {signup&&<label className="field">Name<input className="field-input" required autoComplete="name" maxLength={80} disabled={busy} value={name} onChange={e=>setName(e.target.value)}/></label>}
     <label className="field">Email<input className="field-input" required type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} disabled={busy} value={email} onChange={e=>setEmail(e.target.value)}/></label>

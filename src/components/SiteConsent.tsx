@@ -4,9 +4,9 @@ import {applyAnalyticsConsent} from '../lib/analytics';
 const key='swaram-ga4-consent-v1';
 type Choice='accepted'|'necessary';
 function getChoice():Choice|null{try{const x=localStorage.getItem(key);return x==='accepted'||x==='necessary'?x:null}catch{return null}}
-export function SiteConsent({show,onClose}:{show:boolean;onClose:()=>void}){
+export function SiteConsent({path,show,onClose}:{path:string;show:boolean;onClose:()=>void}){
  const [choice,setChoice]=useState(getChoice);
- useEffect(()=>{if(import.meta.env.PROD)applyAnalyticsConsent(choice==='accepted',import.meta.env.VITE_GA_MEASUREMENT_ID)},[choice]);
+ useEffect(()=>{if(import.meta.env.PROD)applyAnalyticsConsent(choice==='accepted',import.meta.env.VITE_GA_MEASUREMENT_ID)},[choice,path]);
  function choose(next:Choice){try{localStorage.setItem(key,next)}catch{};setChoice(next);onClose()}
  if(choice&&!show)return null;
  return <section className="consent" aria-label="Cookie and analytics preferences">

@@ -174,3 +174,15 @@
  .course-content .journey-track+.journey-track {border-top:1px solid var(--line);}
  .guru-workspace .journey {grid-template-columns:1fr;}
 }
+/* Quiet, state-driven lesson cues; no extra cards compete with the instrument. */
+.stage-flow {display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 3px;color:var(--stage-muted);font-size:11px;line-height:1.25;}
+.stage-flow>span {display:inline-flex;align-items:center;gap:5px;white-space:nowrap;opacity:.75;}
+.stage-flow>span[data-current=true] {color:var(--stage-strong);font-weight:750;opacity:1;}
+.stage-flow>span+span::before {content:"";width:8px;height:1px;background:var(--stage-line);}
+.stage-guide-link {display:inline-flex;align-items:center;gap:6px;color:var(--stage-strong);font-size:12px;font-weight:700;margin-top:10px;min-height:30px;}
+.stage-guide-link:disabled {opacity:.6;}
+.stage-guide-link:hover:not(:disabled) {color:var(--stage-ink);}
+.stage-meter-zone {position:absolute;left:50%;transform:translateX(-50%);height:100%;border-radius:2px;background:var(--stage-strong);opacity:.3;}
+.guru-workspace .stage-pitch-cue {font-size:12px;text-align:center;color:var(--stage-muted);margin-top:7px;line-height:1.4;}
+.guru-workspace .stage-pitch-cue[data-on-target=true],.dial[data-on-target=true] .dial-value strong {color:var(--stage-strong);}
+@container(max-width:600px){.stage-flow {gap:6px;font-size:10px;}.stage-flow>span+span::before {width:6px;}.stage-guide-link {margin-top:6px;}.guru-workspace .stage-pitch-cue {font-size:11px;}}

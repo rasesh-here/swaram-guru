@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {createRequestCache} from '../../../lib/request-cache';
 import {EXERCISES} from '../core/curriculum';
 import type {Attempt,ExerciseId,TutorVoice} from '../core/curriculum';
 import {PLAN_REASONS} from '../core/adaptive-plan';
@@ -8,6 +9,8 @@ export type Progress={saHz:number|null;goal:string;language:Language;exercise:Ex
 type PracticeRecord={id:string;exerciseId:ExerciseId;recordedAt:string;accuracy:number|null;targetSaHz?:number|null};
 type PendingAttempt={clientAttemptId:string;exerciseId:ExerciseId;result:Attempt['result'];targetSaHz:number|null};
 const initial:Progress={saHz:null,goal:'',language:'gu-IN',exercise:'hold-sa',lastPracticed:null,completed:false,passingAttempts:0,tutorVoice:'female',planReason:'start'};
+const profileCache=createRequestCache<Progress>();
+const historyCache=createRequestCache<PracticeRecord[]>();
 const jsonHeaders={'content-type':'application/json','x-swaram-guru':'local-v1'};
 function read(key:string){try{return localStorage.getItem(key)}catch{return null}}
 function write(key:string,value:string){try{localStorage.setItem(key,value)}catch{}}
@@ -35,62 +38,77 @@ export function usePracticeProfile(userId:string,authenticated:boolean){
  const [progress,setProgress]=useState<Progress>(()=>load(key));
  const [cloudReady,setCloudReady]=useState(false),[accountLoading,setAccountLoading]=useState(authenticated);
  const [syncMessage,setSyncMessage]=useState(authenticated?'Loading saved progress':'Guest mode, local practice only');
- const queue=useRef<Promise<unknown>>(Promise.resolve());
- const enqueue=(task:()=>Promise<unknown>)=>{
-  const promise=queue.current.catch(()=>undefined).then(task);
-  queue.current=promise.catch(()=>undefined);
-  return promise;
- };
+ const localSnapshot=useRef(JSON.stringify(progress));
+ const enqueue=<T>(task:()=>Promise<T>)=>profileCache.run(userId,task);
  async function writeProfile(value:Progress){
+  if(profileCache.fresh(userId)&&JSON.stringify(profileCache.peek(userId))===JSON.stringify(value))return;
+  const update=profileCache.commit(userId);
   const res=await fetch('/api/guru/profile',{method:'PUT',headers:jsonHeaders,body:JSON.stringify(value)});
   if(!res.ok)throw Error('Could not save account progress');
+  update(value);
  }
  function pending():PendingAttempt[]{
   try{const p=JSON.parse(read(pendingKey)||'[]');return Array.isArray(p)?p:[]}catch{return []}
  }
- async function loadAccountHistory(){
-  const res=await fetch('/api/guru/attempts');
-  if(!res.ok)throw Error('Could not load practice history');
-  const rows=await res.json() as Array<{id:string;exerciseId:ExerciseId;createdAt:string;targetSaHz:number|null;evidence:Attempt['result']}>;
-  const items=rows.filter(row=>row.evidence&&(row.evidence.status==='retry'||row.evidence.status==='measured'&&Number.isFinite(row.evidence.withinTolerance))).map(row=>recordFor(row.id,row.exerciseId,row.evidence,row.createdAt,row.targetSaHz));
-  write(historyKey,JSON.stringify(items));return loadHistory(historyKey);
+ async function loadAccountHistory(force=false){
+  if(!profileCache.lease(userId)())throw Error('Account changed');
+  const remote=await historyCache.load(userId,async()=>{
+   const res=await fetch('/api/guru/attempts');
+   if(!res.ok)throw Error('Could not load practice history');
+   const rows=await res.json() as Array<{id:string;exerciseId:ExerciseId;createdAt:string;targetSaHz:number|null;evidence:Attempt['result']}>;
+   return rows.filter(row=>row.evidence&&(row.evidence.status==='retry'||row.evidence.status==='measured'&&Number.isFinite(row.evidence.withinTolerance))).map(row=>recordFor(row.id,row.exerciseId,row.evidence,row.createdAt,row.targetSaHz));
+  },force);
+  const pendingIds=new Set(pending().map(item=>item.clientAttemptId));
+  const local=loadHistory(historyKey).filter(item=>pendingIds.has(item.id));
+  const combined=[...local,...remote.filter(item=>!local.some(record=>record.id===item.id))].slice(0,10);
+  write(historyKey,JSON.stringify(combined));return loadHistory(historyKey);
  }
  async function flushAttempts(){
-  for(const item of pending()){
+  const queued=pending(),active=profileCache.lease(userId);
+  if(!active())throw Error('Account changed');
+  for(const item of queued){
+   if(!active())throw Error('Account changed');
    const res=await fetch('/api/guru/attempts',{method:'POST',headers:jsonHeaders,body:JSON.stringify(item)});
    if(!res.ok)throw Error('Could not save practice attempt');
+   if(!active())throw Error('Account changed');
    write(pendingKey,JSON.stringify(pending().filter(x=>x.clientAttemptId!==item.clientAttemptId)));
   }
+  return queued.length>0;
  }
  useEffect(()=>{
   if(!authenticated)return;
   let alive=true;
   void (async()=>{
    try{
-    const res=await fetch('/api/guru/profile');
-    if(!res.ok)throw Error();
-    const remote=await res.json() as Progress;
+    const remote=await profileCache.load(userId,async()=>{
+     const res=await fetch('/api/guru/profile');if(!res.ok)throw Error();
+     const value=await res.json() as Progress;
+     return {saHz:value.saHz,goal:value.goal,language:value.language,exercise:value.exercise,lastPracticed:value.lastPracticed,completed:value.completed,passingAttempts:value.passingAttempts===1?1:0,tutorVoice:value.tutorVoice==='male'?'male':'female',planReason:PLAN_REASONS.includes(value.planReason)?value.planReason:'start'};
+    });
     if(!alive)return;
     if(read(dirtyKey)){
-     const local=load(key);
+     const local=load(key),snapshot=JSON.stringify(local);
      await enqueue(()=>writeProfile(local));
-     if(alive)remove(dirtyKey);
-    }else setProgress({...remote,passingAttempts:remote.passingAttempts===1?1:0,tutorVoice:remote.tutorVoice==='male'?'male':'female',planReason:PLAN_REASONS.includes(remote.planReason)?remote.planReason:'start'});
+     if(alive&&read(dirtyKey)===snapshot)remove(dirtyKey);
+    }else{
+     const snapshot=JSON.stringify(remote);localSnapshot.current=snapshot;write(key,snapshot);setProgress(remote);
+    }
     if(!alive)return;
-    setCloudReady(true);setSyncMessage('Account progress synced');
-    await enqueue(async()=>{await flushAttempts();const items=await loadAccountHistory();if(alive)setRecentAttempts(items)}).catch(()=>{if(alive)setSyncMessage('Practice history is saved locally. Account sync pending')});
+    setCloudReady(true);setAccountLoading(false);setSyncMessage('Account progress synced');
+    await enqueue(async()=>{const recovered=await flushAttempts();const items=await loadAccountHistory(recovered);if(alive)setRecentAttempts(items)}).catch(()=>{if(alive)setSyncMessage('Practice history is saved locally. Account sync pending')});
    }catch{if(alive)setSyncMessage('Sync unavailable. Local practice still works')}
    finally{if(alive)setAccountLoading(false)}
   })();
   return()=>{alive=false};
- },[authenticated,key]);
+ },[authenticated,key,userId]);
  useEffect(()=>{
-  const snapshot=JSON.stringify(progress);
   if(accountLoading)return;
-  write(key,snapshot);
-  if(!authenticated)return;
-  write(dirtyKey,snapshot);
-  if(!cloudReady)return;
+  const snapshot=JSON.stringify(progress);
+  if(localSnapshot.current!==snapshot){
+   localSnapshot.current=snapshot;write(key,snapshot);
+   if(authenticated)write(dirtyKey,snapshot);
+  }
+  if(!authenticated||!cloudReady||!read(dirtyKey))return;
   const timer=window.setTimeout(()=>{
    void enqueue(()=>writeProfile(progress)).then(()=>{
     if(read(dirtyKey)===snapshot)remove(dirtyKey);
@@ -106,6 +124,7 @@ export function usePracticeProfile(userId:string,authenticated:boolean){
   write(historyKey,JSON.stringify(items));setRecentAttempts(items);
   if(!authenticated)return;
   write(pendingKey,JSON.stringify([...pending(),{clientAttemptId:id,...attempt,targetSaHz}]));
+  if(historyCache.peek(userId)!==undefined)historyCache.commit(userId)(items);
   if(cloudReady)void enqueue(flushAttempts).catch(()=>setSyncMessage('Attempt saved locally. Sync pending'));
  }
  async function syncBeforeVoice(){

@@ -11,11 +11,11 @@ export function TempoRack({stopSignal,onStatus}: {stopSignal: number; onStatus?:
   const [sound,setSound] = useState<'click' | 'woodblock' | 'bell'>('woodblock');
   const [taps, setTaps] = useState<number[]>([]);
   const estimated = tapBpm(taps);
-  const loop = usePulseLoop((context, time, beat) => {
+  const loop = usePulseLoop((context, time, beat, output) => {
     const first = beat % meter === 0;
-    playTone(context, time, sound === 'bell' ? first ? 1320 : 880 : sound === 'woodblock' ? first ? 980 : 650 : first ? 1600 : 1000, volume * (first ? .115 : .075), sound === 'bell' ? .15 : sound === 'woodblock' ? .045 : .03, sound);
+    playTone(context, time, sound === 'bell' ? first ? 1320 : 880 : sound === 'woodblock' ? first ? 980 : 650 : first ? 1600 : 1000, (first ? .13 : .085), sound === 'bell' ? .17 : sound === 'woodblock' ? .062 : .026, sound, output);
     return 60 / bpm;
-  }, stopSignal);
+  }, stopSignal, volume);
 
   useEffect(() => onStatus?.(loop.playing ? bpm + ' BPM' : ''), [loop.playing, bpm, onStatus]);
 

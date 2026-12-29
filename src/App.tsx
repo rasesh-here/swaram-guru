@@ -1,7 +1,9 @@
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {Moon,Sun,LogOut,Home,Music2,BookOpen,CalendarDays,StickyNote,Radio,Mic2,GraduationCap,Menu,X,ArrowUpRight} from 'lucide-react';
 import {authClient} from './lib/auth-client';
+import {useAppLocation} from './lib/navigation';
+import {clearAccountCache} from './lib/request-cache';
 import {Button} from './components/ui/button';
 import {AuthDialog} from './components/AuthDialog';
 import {SiteConsent} from './components/SiteConsent';
@@ -48,21 +50,26 @@ function useTheme(){
  return {theme,toggle:()=>setTheme(t=>t==='light'?'dark':'light')};
 }
 export function App(){
- const path=window.location.pathname.replace(/\/$/,'')||'/';
- const legacyPath=path==='/'&&['#practice','#guru','#journey'].includes(window.location.hash)?'/guru':path;
+ const location=useAppLocation();
+ const path=location.pathname.replace(/\/$/,'')||'/';
+ const legacyPath=path==='/'&&['#practice','#guru','#journey'].includes(location.hash)?'/guru':path;
  const page=routeInfo(legacyPath);
  const auth=authClient.useSession();
  const id=auth.data?.user.id;
+ const previousOwner=useRef(id);
+ useLayoutEffect(()=>{if(previousOwner.current&&previousOwner.current!==id)clearAccountCache(previousOwner.current);previousOwner.current=id},[id]);
  const [open,setOpen]=useState(false);
  const [drawer,setDrawer]=useState(false);
  const [consentOpen,setConsentOpen]=useState(false);
  const {theme,toggle}=useTheme();
  useEffect(()=>{setPageMeta(page)},[page]);
+ const previousPath=useRef(legacyPath);
+ useEffect(()=>{if(previousPath.current!==legacyPath){previousPath.current=legacyPath;window.scrollTo(0,0);document.getElementById('main')?.focus({preventScroll:true})}},[legacyPath]);
  const workspace=page.id==='practice'||isLibrary(page.id)||isTool(page.id)||page.id==='thanks';
  const label=navigation.flatMap(g=>g.items).find(item=>pageSelected(item.id,page.id))?.label??'Workspace';
  const authReturn=useRef<HTMLElement|null>(null); const signIn=()=>{authReturn.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setOpen(true)};
  const themeButton=<button className="icon-btn workspace-theme" type="button" onClick={toggle} aria-label={theme==='light'?'Switch to dark theme':'Switch to light theme'}>{theme==='light'?<Moon size={17}/>:<Sun size={18}/>}</button>;
- const accountButton=id?<Button variant="ghost" onClick={()=>void authClient.signOut().then(()=>auth.refetch())}><LogOut size={15} aria-hidden="true"/>Sign out</Button>:<Button variant="outline" disabled={auth.isPending} onClick={signIn}>{auth.isPending?'Checking account':'Sign in'}</Button>;
+ const accountButton=id?<Button variant="ghost" onClick={()=>void authClient.signOut()}><LogOut size={15} aria-hidden="true"/>Sign out</Button>:<Button variant="outline" disabled={auth.isPending} onClick={signIn}>{auth.isPending?'Checking account':'Sign in'}</Button>;
  return <Dialog.Root open={open} onOpenChange={setOpen}>
   <div className={workspace?'workspace-frame':'min-h-screen'}>
    <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn btn-primary">Skip to content</a>
@@ -74,13 +81,13 @@ export function App(){
      </header>:<header className="site-header labs-header"><div className="shell site-header-inner"><Brand/><nav className="header-nav" aria-label="Primary navigation"><a href="/songs">Repertoire</a><a href="/guru">Swaram Guru</a><a href="/studio">Sound Studio</a><a href="/pitch-lens">PitchLens</a></nav><div className="header-actions">{themeButton}{id?<a className="btn btn-primary" href="/songs">Open workspace <ArrowUpRight size={14}/></a>:accountButton}</div></div></header>}
     <main id="main" tabIndex={-1} className={workspace?'workspace-main main-shell':'shell main-shell'}>
      <Suspense fallback={<div className="labs-loading" role="status">Loading your workspace...</div>}>
-      {page.id==='practice'?<GuruApp key={id||'local-guest'} userId={id||'local-guest'} authenticated={!!id} authResolved={!auth.isPending} onSignIn={signIn}/>:page.id==='home'?<LabsHome name={auth.data?.user.name} authenticated={!!id} onSignIn={signIn}/>:isLibrary(page.id)?<RepertoireApp key={(id||'guest')+page.id} section={page.id} userId={id} authenticated={!!id} onSignIn={signIn}/>:isTool(page.id)?<PracticeTools route={page.id}/>:<InfoPage page={page}/>}
+      {page.id==='practice'?<GuruApp key={id||'local-guest'} userId={id||'local-guest'} authenticated={!!id} authResolved={!auth.isPending} onSignIn={signIn}/>:page.id==='home'?<LabsHome name={auth.data?.user.name} authenticated={!!id} onSignIn={signIn}/>:isLibrary(page.id)?<RepertoireApp key={(id||'guest')+page.id} section={page.id} userId={id} authenticated={!!id} itemId={location.searchParams.get('item')} onSignIn={signIn}/>:isTool(page.id)?<PracticeTools key={page.id} route={page.id}/>:<InfoPage page={page}/>}
      </Suspense>
-     <SiteConsent show={consentOpen} onClose={()=>setConsentOpen(false)}/>
+     <SiteConsent path={legacyPath} show={consentOpen} onClose={()=>setConsentOpen(false)}/>
      <footer className="footer"><span>Swaram Labs</span><div className="footer-links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><button type="button" onClick={()=>setConsentOpen(true)}>Cookie preferences</button></div></footer>
     </main>
    </div>
-   <AuthDialog open={open} onReturnFocus={()=>{if(authReturn.current?.isConnected)authReturn.current.focus();else document.getElementById('main')?.focus()}} onDone={()=>{setOpen(false);void auth.refetch()}}/>
+   <AuthDialog open={open} onReturnFocus={()=>{if(authReturn.current?.isConnected)authReturn.current.focus();else document.getElementById('main')?.focus()}} onDone={()=>setOpen(false)}/>
   </div>
  </Dialog.Root>;
 }

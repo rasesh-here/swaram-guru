@@ -1,9 +1,13 @@
 import {useEffect, useRef, useState} from 'react';
 
-type Pulse = (context: AudioContext, time: number, index: number) => number;
+type Pulse = (context: AudioContext, time: number, index: number, output: GainNode) => number;
+export {playTone} from './synthesis';
 
-export function useAudioSession() {
+export function useAudioSession(volume = 1) {
   const context = useRef<AudioContext | null>(null);
+  const output = useRef<GainNode | null>(null);
+  const level = useRef(volume);
+  level.current = volume;
   const generation = useRef(0);
   const [error, setError] = useState('');
 
@@ -11,10 +15,19 @@ export function useAudioSession() {
     generation.current += 1;
     const current = context.current;
     context.current = null;
+    output.current?.disconnect();
+    output.current = null;
     if (current && current.state !== 'closed') void current.close().catch(() => {});
   }
 
   useEffect(() => close, []);
+  useEffect(() => {
+    if (context.current && output.current) {
+      const now = context.current.currentTime;
+      output.current.gain.cancelScheduledValues(now);
+      output.current.gain.setTargetAtTime(volume,now,.012);
+    }
+  }, [volume]);
 
   async function open() {
     const request = generation.current;
@@ -22,9 +35,21 @@ export function useAudioSession() {
     try {
       const current = context.current ?? new AudioContext();
       context.current = current;
+      if (!output.current) {
+        const master = current.createGain();
+        master.gain.value = level.current;
+        const limiter=current.createDynamicsCompressor();
+        limiter.threshold.value=-12;
+        limiter.knee.value=10;
+        limiter.ratio.value=7;
+        limiter.attack.value=.003;
+        limiter.release.value=.09;
+        master.connect(limiter).connect(current.destination);
+        output.current=master;
+      }
       if (current.state !== 'running') await current.resume();
       if (generation.current !== request || context.current !== current || current.state !== 'running') return null;
-      return current;
+      return {context:current,output:output.current!};
     } catch {
       close();
       setError('Sound could not start. Check your browser audio settings and try again.');
@@ -34,36 +59,15 @@ export function useAudioSession() {
   return {open, close, error};
 }
 
-export function playTone(context: AudioContext, at: number, hz: number, volume: number, duration: number, kind: 'click' | 'drone' | 'piano' | 'woodblock' | 'bell') {
-  if (!Number.isFinite(hz) || hz <= 0 || volume <= 0) return;
-  const harmonics = kind === 'drone' ? [1, .38, .19, .095, .04] : kind === 'piano' ? [1, .28, .12] : kind === 'bell' ? [1,.32,.16] : [1];
-  harmonics.forEach((weight, i) => {
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    const amplitude = Math.max(0.0001, Math.min(.12, volume) * weight);
-    oscillator.type = kind === 'woodblock' ? 'triangle' : kind === 'click' ? 'square' : 'sine';
-    oscillator.frequency.value = hz * (i + 1);
-    gain.gain.setValueAtTime(.0001, at);
-    gain.gain.linearRampToValueAtTime(amplitude, at + Math.min(.012,duration * .2));
-    gain.gain.exponentialRampToValueAtTime(.0001, at + duration);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start(at);
-    oscillator.stop(at + duration + .02);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      gain.disconnect();
-    };
-  });
-}
-
 // Schedule against the sample clock, not the visual timer.
-export function usePulseLoop(pulse: Pulse, stopSignal: number) {
-  const audio = useAudioSession();
+export function usePulseLoop(pulse: Pulse, stopSignal: number, volume: number, tuningKey?: string) {
+  const audio = useAudioSession(volume);
   const action = useRef(pulse);
   action.current = pulse;
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const run = useRef(0);
   const pendingStart = useRef(false);
+  const tuning = useRef(tuningKey);
   const [playing, setPlaying] = useState(false);
   const [starting, setStarting] = useState(false);
   const [beat, setBeat] = useState(-1);
@@ -80,6 +84,15 @@ export function usePulseLoop(pulse: Pulse, stopSignal: number) {
   }
 
   useEffect(() => stop(), [stopSignal]);
+  useEffect(() => {
+    if (tuning.current === tuningKey) return;
+    tuning.current = tuningKey;
+    // Retuning clears the old resonating strings before starting the new tonic.
+    if (timer.current !== null || pendingStart.current) {
+      stop();
+      void start();
+    }
+  }, [tuningKey]);
   useEffect(() => () => {
     run.current += 1;
     pendingStart.current = false;
@@ -93,11 +106,12 @@ export function usePulseLoop(pulse: Pulse, stopSignal: number) {
     pendingStart.current = true;
     const request = ++run.current;
     setStarting(true);
-    const context = await audio.open();
+    const session = await audio.open();
     if (run.current !== request) return;
     pendingStart.current = false;
     setStarting(false);
-    if (!context) return;
+    if (!session) return;
+    const {context,output}=session;
 
     setPlaying(true);
     let next = context.currentTime + .05;
@@ -109,7 +123,7 @@ export function usePulseLoop(pulse: Pulse, stopSignal: number) {
       const now = context.currentTime;
       if (next < now - .1) next = now + .02;
       while (next < now + .14) {
-        const duration = action.current(context, next, index);
+        const duration = action.current(context, next, index, output);
         pending.push({time: next, beat: index});
         next += Math.max(.1, duration);
         index += 1;

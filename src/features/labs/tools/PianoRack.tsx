@@ -14,14 +14,15 @@ export function PianoRack({stopSignal}: {stopSignal: number}) {
   const [active, setActive] = useState<number[]>([]);
   const [recent, setRecent] = useState<number | null>(null);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
-  const audio = useAudioSession();
+  const audio = useAudioSession(volume);
   const root = useRef<HTMLElement>(null);
   const play = useRef<(midi: number) => void>(() => {});
 
   async function strike(midi: number) {
-    const context = await audio.open();
-    if (!context) return;
-    playTone(context, context.currentTime + .01, midiHz(midi), volume * .08, sustain ? 1.8 : .55, 'piano');
+    const session = await audio.open();
+    if (!session) return;
+    const {context,output}=session;
+    playTone(context, context.currentTime + .01, midiHz(midi), .12, sustain ? 2.4 : .85, 'piano',output);
     setRecent(midi);
     setActive(previous => [...previous.filter(value => value !== midi), midi]);
     const prior = timers.current.get(midi);
@@ -29,7 +30,7 @@ export function PianoRack({stopSignal}: {stopSignal: number}) {
     timers.current.set(midi, setTimeout(() => {
       timers.current.delete(midi);
       setActive(previous => previous.filter(value => value !== midi));
-    }, sustain ? 1800 : 550));
+    }, sustain ? 2400 : 850));
   }
   play.current = midi => void strike(midi);
 

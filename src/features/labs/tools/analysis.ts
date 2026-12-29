@@ -11,11 +11,18 @@ function midiOf(hz: number) {
 export function pitchDistribution(frames: readonly PitchFrame[]) {
   const counts = Array<number>(12).fill(0);
   let total = 0;
+  let previous = -1, run = 0, lastTime = -Infinity;
+  const flush = () => {
+    if (previous >= 0 && run >= 3) {counts[previous] += run; total += run;}
+  };
   for (const frame of frames) {
-    if (frame.hz === null || !Number.isFinite(frame.hz) || frame.hz <= 0) continue;
-    counts[pc(midiOf(frame.hz))]++;
-    total++;
+    const note = frame.hz === null || !Number.isFinite(frame.hz) || frame.hz <= 0 ? -1 : pc(midiOf(frame.hz));
+    if (note !== previous || frame.time-lastTime > 220) {flush(); run = 0;}
+    previous = note;
+    if (note >= 0) run++;
+    lastTime = frame.time;
   }
+  flush();
   return {counts, total, distinct: counts.filter(count => count >= 3).length};
 }
 

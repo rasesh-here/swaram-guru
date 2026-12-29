@@ -13,18 +13,18 @@ export function DroneRack({stopSignal,onStatus}: {stopSignal: number; onStatus?:
   const [volume, setVolume] = useState(.65);
   const hz = midiHz(tonic);
   const labels = [interval, 'Sa', 'Sa', 'Lower Sa'];
-  const loop = usePulseLoop((context, time, index) => {
+  const loop = usePulseLoop((context, time, index, output) => {
     const spacing = 1.05 / speed;
     const ratio = [interval === 'Pa' ? 1.5 : 4 / 3, 1, 1, .5][index % 4];
-    playTone(context, time, hz * ratio, volume * .11, spacing * 2.6, 'drone');
+    playTone(context, time, hz * ratio, [.105,.085,.079,.12][index%4], spacing * 4.3, 'drone',output);
     return spacing;
-  }, stopSignal);
+  }, stopSignal, volume, tonic + interval);
 
   useEffect(() => onStatus?.(loop.playing ? pitchName(tonic) + ' Sa' : ''), [loop.playing, tonic, onStatus]);
 
   return <section className="labs-tool-card" aria-label="Tanpura reference">
     <div className="labs-rack-head">
-      <div><span className="labs-rack-kicker">01 / Drone</span><h2>Tanpura reference</h2><p>A synthesized tonic drone for steady swar practice.</p></div>
+      <div><span className="labs-rack-kicker">01 / Drone</span><h2>Tanpura reference</h2><p>Overlapping plucked-string tones for steady swar practice.</p></div>
       <Button onClick={loop.playing || loop.starting ? loop.stop : () => void loop.start()}>
         {loop.playing || loop.starting ? <><Square size={14} aria-hidden="true"/>Stop</> : <><Play size={15} aria-hidden="true"/>Play drone</>}
       </Button>
@@ -46,6 +46,6 @@ export function DroneRack({stopSignal,onStatus}: {stopSignal: number; onStatus?:
       <label className="labs-control labs-range"><span>Volume <strong>{Math.round(volume * 100)}%</strong></span><input type="range" min="0" max="1" step=".01" value={volume} onChange={event => setVolume(Number(event.target.value))}/></label>
     </div>
     {loop.error && <p role="alert" className="labs-error">{loop.error}</p>}
-    <p className="labs-tool-note">This educational sound is generated on your device, not an acoustic tanpura recording.</p>
+    <p className="labs-tool-note">Synthesized string resonance, locally generated. Pa and Ma use pure intervals; changing speed preserves pitch.</p>
   </section>;
 }

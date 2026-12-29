@@ -3,7 +3,7 @@
 Swaram Labs is a music workspace with repertoire, rehearsals and practice tools. Swaram Guru is its multilingual learning companion for students who need guidance between lessons.
 Learn a New Skill track, Sarvam Year-End Hackathon. The new Swaram Guru learning experience is the hackathon contribution. The workspace design and studio tools build upon the private Swaram Core project. This repository started Dec 25, 2026 and retains its original public URL for the submission.
 
-Live demo: https://swaramlabs.raseshradadiya.com (Vercel Hobby, isolated Neon PostgreSQL). Guests can use all local instruments; signup enables private workspace and limited Guru voice.
+Live demo: https://swaramlabs.raseshradadiya.com (Vercel Hobby, isolated Neon PostgreSQL). Start directly at https://swaramlabs.raseshradadiya.com/guru. Guests can try local practice and instruments. For judging, create a test account to save progress and use limited Sarvam voice guidance. Use your laptop or wired microphone for the best sustained-note capture.
 
 ## Quick start
 
@@ -24,7 +24,7 @@ need a key or hosted database. Sign in to save your own repertoire, progress and
 With the API and frontend running:
 
 1. Open /guru from the workspace. Sign up locally with a test account. Choose Gujarati, Hindi or English directly in the Guru panel. Guests can also try the first exercise without signing in.
-2. Calibrate Sa by sustaining a comfortable note for four seconds after the three-second count-in. Confirm an actual frequency and coverage, or an honest retry if the signal is weak.
+2. Calibrate Sa by sustaining a comfortable note for four seconds after the three-second count-in. Confirm an actual frequency and coverage, or an honest retry if the signal is weak. Calibration can use a brief, stable section; the sustained-note exercises keep their stricter scoring rules. If the device cuts out, choose and listen to a manual Sa. A chosen reference is not a measured singing result.
 3. Choose a female or male Tutor voice and preview it, then select Begin guided riyaz. Listen, then practise. After calibration or each completed attempt, Guru automatically gives the next cue or a correction while guided mode is on. Pause guidance to stop automatic turns.
 4. Select Ask aloud, record a short spoken practice question, and choose Stop and ask. Confirm the transcript, response in the selected language, and playable spoken audio. This exercises Saaras, Sarvam 105B and Bulbul in one turn.
 5. Get one passing attempt, reload, then confirm the one-of-two streak, current exercise and recent practice history are retained. A second pass advances. Complete the pitch, laya, sargam alankar and three-swar palta foundation, or deliberately restart it to reset the streak. The scale drills use two seconds per swar and equal-tempered reference tones; follow the visual cue and inspect the note-by-note result. Repeat on mobile when possible.
@@ -86,8 +86,8 @@ deploy configuration.
 - Saaras: speech transcription of the learner's question or dictated goal. Sarvam 105B: chooses an eligible next step and explains measurements; progression prerequisites stay in the app. Bulbul: Gujarati, Hindi and English verbal instruction with selectable voices. See server/providers/sarvam.ts and server/guru.ts for actual calls and contracts. No GPT/Claude runtime.
 - Swaram Labs workspace: songs/lyrics or practice annotations, collections, ordered event setlists and linked notes, plus independent local Pitch Lens, synthesized drone reference, tap tempo/metronome and basic reference piano. Guests browse fictional examples; signed-in users get a fresh private example library and can create, edit or remove entries. No existing personal repertoire or production Supabase data is copied or accessed.
 - The workspace features are inspired by the pre-hackathon Swaram Labs application. They have been implemented in this fresh repo on the portable PostgreSQL stack; no claim is made that the earlier Labs product was created during the hackathon. Advanced PDF export, public sharing, billing/admin, original Labs integrations and data migration are outside this prototype.
-- A local, same-origin Node server, Vercel Node function and optional Worker adapter are prepared for deployment. Production voice is account-gated; signup is closed by default. Do not advertise a guest-only live link as full Guru access. Verify a separate signed-out judge path or use a viewable real demo clip.
-- Human listening and singing review, hosted migrations, public hosting and final submission must be explicitly verified. Test fixtures are not real learner outcomes.
+- The deployed Vercel Node function uses the same Hono API as the portable Node server and optional Worker adapter. Production voice is account-gated, with temporary public test-account signup for judging. All other deployments default to closed signup; per-account and global voice quotas remain enforced.
+- The public domain, isolated hosted migrations and account-gated voice path have been verified. Human listening and singing review remains separate from automated fixture tests; technical demonstrations are not real learner outcomes.
 
 Last full build day is Dec 29 IST:
 https://www.sarvam.ai/year-end-hackathon/faq.

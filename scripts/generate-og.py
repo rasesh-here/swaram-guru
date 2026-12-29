@@ -22,21 +22,33 @@ def font(size, bold=False):
         return ImageFont.truetype(str(path), size)
     except OSError:
         return ImageFont.truetype("DejaVuSans.ttf", size)
-# Match the continuous S and tuning point in public/favicon.svg.
+# Match the two geometric swar contours and central tonic in public/favicon.svg.
+logo = Image.new("RGB", (288,288), stage)
+logo_draw = ImageDraw.Draw(logo)
 def logo_xy(p):
-    return (76 + p[0] * 1.5, 74 + p[1] * 1.5)
-points = [(32, 12)]
-for a, b, c in [((28,9),(20,9),(16,13)),((10,19),(15,23),(24,25)),((34,28),(37,33),(31,38)),((27,41),(19,41),(14,37))]:
-    start = points[-1]
-    for i in range(1, 17):
-        t = i / 16
-        points.append(tuple((1-t)**3*start[j] + 3*(1-t)**2*t*a[j] + 3*(1-t)*t*t*b[j] + t**3*c[j] for j in (0,1)))
-draw.line([logo_xy(p) for p in points], fill=ink, width=6, joint="curve")
-for p in (points[0], points[-1]):
-    x,y=logo_xy(p)
-    draw.ellipse((x-3,y-3,x+3,y+3),fill=ink)
-x,y=logo_xy((36,10))
-draw.ellipse((x-4,y-4,x+4,y+4),fill=brass)
+    return (p[0] * 6, p[1] * 6)
+
+def contour(start, segments):
+    points = [start]
+    for segment in segments:
+        if len(segment) == 1:
+            points.append(segment[0])
+            continue
+        a, b, c = segment
+        origin = points[-1]
+        for i in range(1, 17):
+            t = i / 16
+            points.append(tuple((1-t)**3*origin[j] + 3*(1-t)**2*t*a[j] + 3*(1-t)*t*t*b[j] + t**3*c[j] for j in (0,1)))
+    logo_draw.line([logo_xy(p) for p in points], fill=ink, width=26, joint="curve")
+    for p in (points[0], points[-1]):
+        x,y=logo_xy(p)
+        logo_draw.ellipse((x-13.2,y-13.2,x+13.2,y+13.2),fill=ink)
+
+contour((35,11), [((21,11),), ((15,11),(12,14),(12,19)), ((12,22),(14,24),(17,24))])
+contour((31,24), [((34,24),(36,26),(36,29)), ((36,34),(33,37),(27,37)), ((13,37),)])
+x,y=logo_xy((24,24))
+logo_draw.ellipse((x-19.8,y-19.8,x+19.8,y+19.8),fill=brass)
+image.paste(logo.resize((72,72), Image.Resampling.LANCZOS), (76,74))
 draw.text((76, 206), "Swaram Labs", font=font(88,True), fill=ink)
 draw.text((80, 327), "Repertoire, riyaz and your Guru", font=font(35), fill=ink)
 draw.text((80, 405), "Listen. Practise. Improve.", font=font(26), fill=ink)

@@ -5,6 +5,7 @@ type AnalyticsWindow = Window & {
 };
 
 const scriptId = 'swaram-ga4';
+const lastPage=new WeakMap<Window,string>();
 const consent = (allowed: boolean) => ({
  analytics_storage: allowed ? 'granted' : 'denied',
  ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
@@ -21,8 +22,10 @@ export function applyAnalyticsConsent(allowed: boolean, id?: string, host: Windo
   if (loaded) analytics.gtag?.('consent', 'update', consent(false));
   return;
  }
+ const location = host.location.origin + host.location.pathname;
  if (loaded) {
   analytics.gtag?.('consent', 'update', consent(true));
+  if(lastPage.get(host)!==location){analytics.gtag?.('event', 'page_view', {page_location:location,page_referrer:'',send_to:id});lastPage.set(host,location)}
   return;
  }
  analytics.dataLayer = analytics.dataLayer || [];
@@ -30,12 +33,12 @@ export function applyAnalyticsConsent(allowed: boolean, id?: string, host: Windo
  analytics.gtag('consent', 'default', consent(false));
  analytics.gtag('consent', 'update', consent(true));
  analytics.gtag('js', new Date());
- const location = host.location.origin + host.location.pathname;
  analytics.gtag('config', id, {
   send_page_view: false, allow_google_signals: false,
   allow_ad_personalization_signals: false, page_location: location, page_referrer: '',
  });
  analytics.gtag('event', 'page_view', { page_location: location, page_referrer: '', send_to: id });
+ lastPage.set(host,location);
  const script = doc.createElement('script');
  script.id = scriptId;
  script.async = true;

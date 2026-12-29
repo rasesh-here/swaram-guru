@@ -31,3 +31,12 @@ test('GA4 sends sanitized page view after consent and honors withdrawal', () => 
  assert.equal(scripts.length, 1);
  assert.equal(commands().filter(c => c[0] === 'event').length, 1);
 });
+
+ test('consented client navigation emits a sanitized page view only for new paths',()=>{
+ const {host,doc,commands}=fixture();
+ applyAnalyticsConsent(true,'G-TEST',host,doc);
+ Object.assign(host.location,{pathname:'/songs',search:'?item=sensitive'});
+ applyAnalyticsConsent(true,'G-TEST',host,doc);applyAnalyticsConsent(true,'G-TEST',host,doc);
+ const pages=commands().filter(c=>c[0]==='event');assert.equal(pages.length,2);
+ assert.deepEqual(pages[1],['event','page_view',{page_location:'https://example.test/songs',page_referrer:'',send_to:'G-TEST'}]);
+ });

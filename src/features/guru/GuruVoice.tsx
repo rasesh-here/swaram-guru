@@ -13,7 +13,7 @@ import './day4.css';
 type Intent='guide'|'review'|'question'|'goal';
 type LessonPlan={exerciseId:ExerciseId;reason:PlanReason};
 type Clip={audio:Blob;durationMs:number};
-export type GuruVoiceHandle={review:()=>void};
+export type GuruVoiceHandle={review:()=>void;guide:()=>void};
 type Props={ref?:Ref<GuruVoiceHandle>;userId:string;authResolved:boolean;guided:boolean;onGuidedChange:(enabled:boolean)=>void;autoTurn:{id:number;intent:'guide'|'review'}|null;completed:boolean;hadPractice:boolean;passingAttempts:number;onPractice:()=>void;language:'gu-IN'|'hi-IN'|'en-IN';practiceLabel:string;tutorVoice:TutorVoice;onVoiceChange:(voice:TutorVoice)=>void;exercise:ExerciseId;goal:string;onGoalChange:(goal:string)=>void;onPlan:(plan:LessonPlan)=>void;evidence:unknown;disabled:boolean;authorized:boolean;authenticated:boolean;beforeAsk:()=>Promise<void>;onBusyChange:(x:boolean)=>void;onSignIn:()=>void};
 type Answer={intent:Intent;question:string;feedback:string;audio?:{base64:string;mimeType:string};speechError?:string};
 export function GuruVoice({ref,userId,authResolved,guided,onGuidedChange,autoTurn,completed,hadPractice,passingAttempts,onPractice,language,practiceLabel,tutorVoice,onVoiceChange,exercise,goal,onGoalChange,onPlan,evidence,disabled,authorized,authenticated,beforeAsk,onBusyChange,onSignIn}:Props){
@@ -110,7 +110,12 @@ export function GuruVoice({ref,userId,authResolved,guided,onGuidedChange,autoTur
     finally{if(mounted.current)setAskingPermission(false)}
   }
 
-  useImperativeHandle(ref,()=>({review:()=>{if(draft){setError('Send or discard your question before requesting a correction.');return}if(!busy&&evidence!=null)void ask('review')}}));
+  function startGuide(){
+    if(!authenticated){onSignIn();return;}
+    if(!authorized||draft||busy||completed)return;
+    onGuidedChange(true);void ask('guide');
+  }
+  useImperativeHandle(ref,()=>({guide:startGuide,review:()=>{if(draft){setError('Send or discard your question before requesting a correction.');return}if(!busy&&evidence!=null)void ask('review')}}));
   const originalOpening=language==='gu-IN'?'ચાલો, આજે શાંતિથી રિયાઝ શરૂ કરીએ. પહેલાં ધ્યાનથી સાંભળો, પછી તમારા સહજ અવાજમાં ગાઓ. આપણે એક એક બાબત સુધારતા જઈશું.':language==='hi-IN'?'चलिए, आज आराम से रियाज़ शुरू करें। पहले ध्यान से सुनिए, फिर अपनी सहज आवाज़ में गाइए। हम एक-एक बात सुधारते चलेंगे।':'Let us begin gently. Listen first, then try it in your own voice. We will improve one thing at a time.';
   const opening=lessonOpening(language,completed,hadPractice,passingAttempts,originalOpening);
   return <article className="voice-panel guru-guidance" id="guru">
@@ -122,7 +127,7 @@ export function GuruVoice({ref,userId,authResolved,guided,onGuidedChange,autoTur
 
     </div>:
       <div className="guru-actions">
-        <Button disabled={busy||draft||completed} onClick={()=>{onGuidedChange(true);void ask('guide')}}><Volume2 size={18}/>{loading?'Guru is preparing guidance':guided?'Listen to Guru':hadPractice?'Resume guided riyaz':'Begin guided riyaz'}</Button>
+        <Button disabled={busy||draft||completed} onClick={startGuide}><Volume2 size={18}/>{loading?'Guru is preparing guidance':guided?'Listen to Guru':hadPractice?'Resume guided riyaz':'Begin guided riyaz'}</Button>
         {guided&&<Button variant="ghost" disabled={busy} onClick={()=>onGuidedChange(false)}>Pause guidance</Button>}
         {evidence!=null&&<Button variant="outline" disabled={busy||draft} onClick={()=>void ask('review')}><Volume2 size={16}/>Hear correction</Button>}
         <Button variant="outline" aria-expanded={questionOpen} aria-controls="guru-question-options" disabled={recording||askingPermission||loading||playing} onClick={()=>setQuestionOpen(v=>!v)}><MessageCircle size={16}/>Ask Guru</Button>

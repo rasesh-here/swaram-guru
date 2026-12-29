@@ -2,6 +2,8 @@ import {useEffect,useMemo,useState} from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {BookOpen,Grid2X2,List,LockKeyhole,Plus,Search,SlidersHorizontal,Table,Edit3,Trash2,X} from 'lucide-react';
 import {Button} from '../../../components/ui/button';
+import {createRequestCache} from '../../../lib/request-cache';
+import {navigateApp} from '../../../lib/navigation';
 import {RepertoireEditor} from './RepertoireEditor';
 import {StagePrint} from './StagePrint';
 import {RepertoireViews,SongReader,itemMetadata,sectionLabels} from './RepertoireViews';
@@ -10,6 +12,7 @@ import {localDate,sampleWorkspace} from './workspace';
 import type {Inputs,RecordMap,Section,Workspace} from './workspace';
 import './repertoire.css';
 
+const workspaceCache=createRequestCache<Workspace>();
 const empty:Workspace={songs:[],collections:[],events:[],notes:[]};
 const initialFilters={language:'all',raag:'all',taal:'all',singer:'all',scale:'all',collection:'all',tempo:'all',date:'all',archive:'active'};
 type Filters=typeof initialFilters;
@@ -64,31 +67,41 @@ function Detail({item,data,authenticated,onEdit,onRemove,onSignIn,onUseGoal,onCl
 function Facet({name,value,options,onChange}:{name:string;value:string;options:string[];onChange:(value:string)=>void}){
  return <label className="rep-facet"><span>{name}</span><select className="field-input" value={value} onChange={e=>onChange(e.target.value)}><option value="all">All</option>{options.map(option=><option key={option}>{option}</option>)}</select></label>
 }
-export function RepertoireApp({section,authenticated,userId,onSignIn}:{section:Section;authenticated:boolean;userId?:string;onSignIn:()=>void}){
- const [data,setData]=useState<Workspace>(()=>authenticated?empty:sampleWorkspace()),[loading,setLoading]=useState(authenticated),[loadError,setLoadError]=useState('');
+export function RepertoireApp({section,authenticated,userId,itemId,onSignIn}:{section:Section;authenticated:boolean;userId?:string;itemId:string|null;onSignIn:()=>void}){
+ const [data,setData]=useState<Workspace>(()=>authenticated&&userId?workspaceCache.peek(userId)??empty:sampleWorkspace()),[loading,setLoading]=useState(authenticated&&(!userId||workspaceCache.peek(userId)===undefined)),[loadError,setLoadError]=useState('');
  const [reload,setReload]=useState(0),[search,setSearch]=useState(''),[filters,setFilters]=useState<Filters>(initialFilters),[sort,setSort]=useState<Sort>('default');
- const [selected,setSelected]=useState<string|null>(()=>new URLSearchParams(window.location.search).get('item')),[showFilters,setShowFilters]=useState(false);
+ const [selected,setSelected]=useState<string|null>(itemId),[showFilters,setShowFilters]=useState(false);
  const [view,setView]=useState<ViewMode>(()=>section==='songs'||section==='collections'?'table':'grid');
  const [editor,setEditor]=useState<{item:Item|null}|null>(null),[deletion,setDeletion]=useState<Item|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const label=sectionLabels[section],Icon=label.icon;
  useEffect(()=>{
-   if(!authenticated){setData(sampleWorkspace());setLoading(false);setLoadError('');return}
+   if(!authenticated||!userId){setData(sampleWorkspace());setLoading(false);setLoadError('');return}
    let current=true;
-   setData(empty);setLoading(true);setLoadError('');
-   void request('/workspace').then(next=>{if(current){setData(next);setLoading(false)}}).catch(err=>{if(current){setLoadError(err.message);setLoading(false)}});
-   return()=>{current=false};
- },[authenticated,reload]);
+   const cached=workspaceCache.peek(userId);
+   setData(cached??empty);setLoading(cached===undefined);setLoadError('');
+   const unsubscribe=workspaceCache.subscribe(userId,()=>{const next=workspaceCache.peek(userId);if(current&&next)setData(next)});
+   void workspaceCache.load(userId,()=>request('/workspace'),reload>0).then(next=>{
+    if(current){setData(next);setLoading(false)}
+   }).catch(err=>{if(current){setLoadError(err.message);setLoading(false)}});
+   return()=>{current=false;unsubscribe()};
+ },[authenticated,userId,reload]);
+ useEffect(()=>setSelected(itemId),[itemId]);
+ async function mutate(path:string,init:RequestInit){
+  if(!userId)throw Error('Sign in required');
+  const update=workspaceCache.commit(userId);
+  return workspaceCache.run(userId,async()=>{const next=await request(path,init);update(next);return next});
+ }
  const filtered=useMemo(()=>filterItems(data,section,filters,search,sort),[data,section,filters,search,sort]);
  const active=data[section].find(item=>item.id===selected);
  const hasFilter=Object.keys(filters).some(k=>filters[k as keyof Filters]!==initialFilters[k as keyof Filters]);
  function setFilter(key:keyof Filters,value:string){setFilters(old=>({...old,[key]:value}))}
  function closeDetail(){
   setSelected(null);
-  if(new URLSearchParams(location.search).has('item'))window.history.replaceState(null,'',location.pathname);
+  if(new URLSearchParams(location.search).has('item'))navigateApp(location.pathname,true);
  }
  function openGoalDraft(){
   if(!authenticated||!userId||!active||!('songId' in active))return;
-  try{sessionStorage.setItem('swaram-guru-goal-draft',JSON.stringify({userId,goal:(active.title+': '+active.description).slice(0,500)}));window.location.assign('/guru')}
+  try{sessionStorage.setItem('swaram-guru-goal-draft',JSON.stringify({userId,goal:(active.title+': '+active.description).slice(0,500)}));navigateApp('/guru')}
   catch{setNotice('Unable to open this note as a goal. Copy its text to Guru instead.');closeDetail()}
  }
  function openEditor(item:Item|null){if(!authenticated){closeDetail();onSignIn();return}closeDetail();setError('');setEditor({item})}
@@ -101,7 +114,7 @@ export function RepertoireApp({section,authenticated,userId,onSignIn}:{section:S
    if(busy||!authenticated||!editor)return;
    setBusy(true);setError('');
    try{
-     const id=editor.item?.id,next=await request('/'+section+(id?'/'+id:''),{method:id?'PUT':'POST',body:JSON.stringify(value)});
+     const id=editor.item?.id,next=await mutate('/'+section+(id?'/'+id:''),{method:id?'PUT':'POST',body:JSON.stringify(value)});
      setData(next);setSearch('');setFilters(initialFilters);setEditor(null);setNotice('Saved to your workspace.');
    }catch(err){setError(err instanceof Error?err.message:'Could not save')}
    finally{setBusy(false)}
@@ -114,14 +127,14 @@ export function RepertoireApp({section,authenticated,userId,onSignIn}:{section:S
   if(action==='archive')value.archived=!value.archived;
   if(action==='copy'){value.title=(value.title.slice(0,132)+' (copy)').slice(0,140);value.pinned=false}
   try{
-   setData(await request('/notes'+(action==='copy'?'':'/'+id),{method:action==='copy'?'POST':'PUT',body:JSON.stringify(value)}));
+   setData(await mutate('/notes'+(action==='copy'?'':'/'+id),{method:action==='copy'?'POST':'PUT',body:JSON.stringify(value)}));
    setNotice(action==='copy'?'Copied note.':action==='pin'?(value.pinned?'Pinned note.':'Unpinned note.'):(value.archived?'Archived note.':'Restored note.'));
   }catch(err){setNotice(err instanceof Error?err.message:'Could not update note')}
   finally{setBusy(false)}
  }
  async function remove(){
    if(!authenticated||!deletion||busy)return;setBusy(true);setError('');
-   try{setData(await request('/'+section+'/'+deletion.id,{method:'DELETE'}));setDeletion(null);setNotice('Removed from your workspace.')}
+   try{setData(await mutate('/'+section+'/'+deletion.id,{method:'DELETE'}));setDeletion(null);setNotice('Removed from your workspace.')}
    catch(err){setError(err instanceof Error?err.message:'Could not remove item')}finally{setBusy(false)}
  }
  const allCount=data[section].length;
@@ -131,7 +144,8 @@ export function RepertoireApp({section,authenticated,userId,onSignIn}:{section:S
   <div className="rep-intro"><div><h1>{label.title}</h1><p>{label.description}</p></div><Button onClick={()=>openEditor(null)}><Plus size={17}/> {authenticated?'Add '+titleLabel:'Sign in to create'}</Button></div>
   {!authenticated&&<div className="rep-demo-banner"><BookOpen size={17}/><p><strong>Sample workspace.</strong> These are fictional entries. Sign in to create your own private library.</p></div>}
   {notice&&<p className="rep-notice" role="status">{notice}</p>}
-  {loading?<div className="rep-empty" role="status"><p>Loading your workspace...</p></div>:loadError?<div className="rep-empty"><p role="alert">{loadError}</p><Button onClick={()=>setReload(n=>n+1)}>Retry</Button></div>:<>
+  {loadError&&data!==empty&&<div className="rep-notice" role="status">Refresh unavailable; showing your last loaded workspace. <Button variant="outline" onClick={()=>setReload(n=>n+1)}>Retry</Button></div>}
+  {loading?<div className="rep-empty" role="status"><p>Loading your workspace...</p></div>:loadError&&data===empty?<div className="rep-empty"><p role="alert">{loadError}</p><Button onClick={()=>setReload(n=>n+1)}>Retry</Button></div>:<>
     <div className="rep-toolbar">
      <label className="rep-search"><Search size={17}/><input aria-label={'Search '+(section==='songs'?'songs':section)} placeholder={'Search '+(section==='songs'?'songs':section)+'...'} value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button type="button" aria-label="Clear search" onClick={()=>setSearch('')}><X size={15}/></button>}</label>
      {section==='songs'&&<><select aria-label="Filter by language" className="field-input" value={filters.language} onChange={e=>setFilter('language',e.target.value)}><option value="all">All languages</option>{['Gujarati','Hindi','English','Other'].map(lang=><option key={lang}>{lang}</option>)}</select>
